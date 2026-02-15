@@ -2,7 +2,7 @@
   <div class="school-layout">
 
     <!-- ===== Header مدرسه ===== -->
-    <div class="school-header">
+    <!-- <div class="school-header">
 
       <div class="cover">
         <img :src="school.coverImage" class="cover-img"/>
@@ -27,13 +27,13 @@
         </div>
 
       </div>
-    </div>
+    </div> -->
 
      <!-- ===== Tab Bar ===== -->
     <SchoolTabBar :schoolId="schoolId"/>
 
     <!-- ===== محتوای صفحات ===== -->
-    <div class="container page-container">
+    <div class=" ">
       <router-view/>
     </div>
 
@@ -52,9 +52,9 @@ components:{
 
       // فعلاً Mock (بعداً از API می‌گیری)
       school: {
-        name: "",
+        name: "مدرسه خوارزمی",
         principal: "",
-        phone: "",
+        phone: "021-82283189",
         address: "",
         logo: "",
         coverImage: ""
@@ -86,7 +86,7 @@ components:{
         name: "دبیرستان شهید بهشتی",
         principal: "آقای محمدی",
         phone: "021-33445566",
-        address: "تهران، منطقه 12، خیابان پیروزی",
+        address: "تهران، میدان فردوسی، خیابان فلاح پور، ساختمان باهنر",
         logo: "assets/img/avatars/image1.png",
         coverImage: "assets/img/22.jpg"
       };

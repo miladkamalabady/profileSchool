@@ -1,5 +1,5 @@
 <template>
-  <div class="news-detail" v-if="news">
+  <div class="news-detail container page-container" v-if="news">
 
     <!-- عنوان -->
     <h3 class="mb-2">{{ news.title }}</h3>
@@ -14,7 +14,7 @@
       controls
       indicators
       background="#ababab"
-      :interval="0"
+      :interval="3000"
       img-width="1024"
       img-height="480"
       class="mb-4">
@@ -81,9 +81,9 @@ export default {
         title:"برگزاری جشن دهه فجر در مدرسه",
         date:"1404/11/12",
         images:[
-          "assets/img/22.jpg",
-          "assets/img/22.jpg",
-          "assets/img/22.jpg"
+          "/assets/img/22.jpg",
+          "/assets/img/22.jpg",
+          "/assets/img/22.jpg"
         ],
         content:`
           <p>

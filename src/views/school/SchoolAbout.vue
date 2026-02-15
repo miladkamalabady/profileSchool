@@ -1,5 +1,5 @@
 <template>
-  <div class="about-page">
+  <div class="about-page container page-container">
 
     <b-card class="mb-4">
       <h4 class="mb-3">درباره مدرسه</h4>

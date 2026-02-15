@@ -1,0 +1,47 @@
+<svg width="420" height="300" viewBox="0 0 420 300" xmlns="http://www.w3.org/2000/svg">
+
+  <!-- زمین -->
+
+  <ellipse cx="210" cy="260" rx="150" ry="18" fill="#e6eef9"/>
+
+  <!-- ساختمان مدرسه -->
+
+  <rect x="120" y="110" width="180" height="120" rx="12" fill="#ffffff" stroke="#2f6fb0" stroke-width="4"/>
+
+  <!-- سقف -->
+
+  <polygon points="110,110 210,55 310,110" fill="#2f6fb0"/>
+
+  <!-- در -->
+
+  <rect x="190" y="170" width="40" height="60" rx="6" fill="#ffb347"/>
+
+  <!-- پنجره ها -->
+
+  <rect x="140" y="135" width="28" height="28" rx="4" fill="#eaf3ff" stroke="#2f6fb0" stroke-width="2"/>
+  <rect x="180" y="135" width="28" height="28" rx="4" fill="#eaf3ff" stroke="#2f6fb0" stroke-width="2"/>
+  <rect x="220" y="135" width="28" height="28" rx="4" fill="#eaf3ff" stroke="#2f6fb0" stroke-width="2"/>
+  <rect x="260" y="135" width="28" height="28" rx="4" fill="#eaf3ff" stroke="#2f6fb0" stroke-width="2"/>
+
+  <!-- پرچم -->
+
+  <rect x="206" y="75" width="8" height="30" fill="#2f6fb0"/>
+  <path d="M214 75 L245 85 L214 95 Z" fill="#ff6b6b"/>
+
+  <!-- ذره بین -->
+
+  <circle cx="300" cy="195" r="42" fill="#ffffff" stroke="#2f6fb0" stroke-width="5"/>
+  <line x1="330" y1="225" x2="360" y2="255" stroke="#2f6fb0" stroke-width="8" stroke-linecap="round"/>
+
+  <!-- علامت ضربدر -->
+
+  <line x1="282" y1="178" x2="318" y2="212" stroke="#ff4d4f" stroke-width="6" stroke-linecap="round"/>
+  <line x1="318" y1="178" x2="282" y2="212" stroke="#ff4d4f" stroke-width="6" stroke-linecap="round"/>
+
+  <!-- متن کوچک -->
+
+  <text x="210" y="295" text-anchor="middle" font-size="16" fill="#6b7c93" font-family="Tahoma">
+    School Not Found
+  </text>
+
+</svg>

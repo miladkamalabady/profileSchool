@@ -1,5 +1,5 @@
 <template>
-  <div class="activities-page">
+  <div class="activities-page container page-container">
 
     <h4 class="mb-4">فعالیت‌های مدرسه</h4>
 
@@ -17,7 +17,7 @@
             controls
             indicators
             background="#ddd"
-            :interval="0"
+            :interval="3000"
             img-width="1024"
             img-height="480"
             class="mb-2"
@@ -76,8 +76,8 @@ export default {
           date:"1404/10/15",
           description:"بازدید دانش‌آموزان پایه هشتم از موزه دفاع مقدس.",
           images:[
-            "assets/img/22.jpg",
-            "assets/img/22.jpg"
+            "/assets/img/22.jpg",
+            "/assets/img/22.jpg"
           ]
         },
         {
@@ -86,9 +86,9 @@ export default {
           date:"1404/11/12",
           description:"اجرای سرود دانش‌آموزی و مسابقه فرهنگی.",
           images:[
-            "assets/img/22.jpg",
-            "assets/img/22.jpg",
-            "assets/img/22.jpg"
+            "/assets/img/22.jpg",
+            "/assets/img/22.jpg",
+            "/assets/img/22.jpg"
           ]
         },
         {
@@ -97,7 +97,7 @@ export default {
           date:"1404/11/20",
           description:"دانش‌آموزان پایه نهم مقام دوم منطقه را کسب کردند.",
           images:[
-            "assets/img/22.jpg"
+            "/assets/img/22.jpg"
           ]
         }
       ];

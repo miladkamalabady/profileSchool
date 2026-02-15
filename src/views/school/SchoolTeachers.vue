@@ -1,5 +1,5 @@
 <template>
-  <div class="teachers-page">
+  <div class="teachers-page container page-container">
 
     <h4 class="mb-4">کادر آموزشی مدرسه</h4>
 
@@ -76,7 +76,7 @@ export default {
           role:"دبیر ریاضی",
           course:"پایه نهم",
           bio:"دارای 12 سال سابقه تدریس",
-          photo:"assets/img/avatars/image1.png"
+          photo:"/assets/img/avatars/image1.png"
         },
         {
           id:2,
@@ -84,7 +84,7 @@ export default {
           role:"دبیر علوم",
           course:"پایه هشتم",
           bio:"کارشناس ارشد زیست‌شناسی",
-          photo:"assets/img/avatars/image2.png"
+          photo:"/assets/img/avatars/image2.png"
         },
         {
           id:3,
@@ -92,7 +92,7 @@ export default {
           role:"معاون آموزشی",
           course:"برنامه‌ریزی درسی",
           bio:"مسئول امور آموزشی مدرسه",
-          photo:"assets/img/avatars/image3.png"
+          photo:"/assets/img/avatars/image3.png"
         },
         {
           id:4,
@@ -100,7 +100,7 @@ export default {
           role:"دبیر ادبیات",
           course:"پایه هفتم",
           bio:"علاقه‌مند به فعالیت‌های فرهنگی",
-          photo:"assets/img/avatars/image4.png"
+          photo:"/assets/img/avatars/image4.png"
         }
       ];
 

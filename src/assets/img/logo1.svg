@@ -1,0 +1,64 @@
+<svg width="200" height="200" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- پس زمینه دایره‌ای با گرادیانت -->
+  <defs>
+    <linearGradient id="grad1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#1f3c88;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#2671BF;stop-opacity:1" />
+    </linearGradient>
+    
+    <!-- سایه برای کتاب -->
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="2" dy="2" stdDeviation="3" flood-opacity="0.3"/>
+    </filter>
+  </defs>
+
+  <!-- دایره اصلی با حاشیه طلایی -->
+  <circle cx="100" cy="100" r="92" fill="url(#grad1)" stroke="#FE8660" stroke-width="3"/>
+  
+  <!-- هلال طلایی تزئینی در بالا -->
+  <path d="M100 25 Q130 40 140 65 Q150 90 140 115 Q130 140 100 155" stroke="#FE8660" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  
+  <!-- کتاب باز (نماد علم) -->
+  <g filter="url(#shadow)">
+    <!-- صفحه سمت راست کتاب -->
+    <path d="M115 95 L135 80 L135 130 L115 115 Z" fill="white" opacity="0.95"/>
+    <!-- صفحه سمت چپ کتاب -->
+    <path d="M85 95 L65 80 L65 130 L85 115 Z" fill="white" opacity="0.95"/>
+    <!-- کمر کتاب (وسط) -->
+    <rect x="95" y="85" width="10" height="45" fill="#FE8660" rx="2"/>
+    <!-- خطوط روی کتاب (نماد صفحه) -->
+    <line x1="70" y1="95" x2="82" y2="102" stroke="#1f3c88" stroke-width="1.5" stroke-linecap="round"/>
+    <line x1="70" y1="110" x2="82" y2="117" stroke="#1f3c88" stroke-width="1.5" stroke-linecap="round"/>
+    <line x1="118" y1="95" x2="130" y2="102" stroke="#1f3c88" stroke-width="1.5" stroke-linecap="round"/>
+    <line x1="118" y1="110" x2="130" y2="117" stroke="#1f3c88" stroke-width="1.5" stroke-linecap="round"/>
+  </g>
+
+  <!-- شاخه زیتون (نماد صلح و دانش) -->
+  <path d="M150 60 Q165 55 175 65 Q185 75 180 90" stroke="#4CAF50" stroke-width="3" fill="none"/>
+  <circle cx="178" cy="87" r="4" fill="#4CAF50"/>
+  <circle cx="174" cy="78" r="3.5" fill="#4CAF50"/>
+  <circle cx="166" cy="70" r="3" fill="#4CAF50"/>
+
+  <!-- ستاره‌های کوچک (نماد درخشش) -->
+  <g fill="#FFD700">
+    <!-- ستاره سمت راست -->
+    <path d="M160 120 L163 127 L171 127 L165 132 L168 140 L160 135 L152 140 L155 132 L149 127 L157 127 Z" transform="scale(0.5) translate(220, 180)"/>
+    <!-- ستاره سمت چپ -->
+    <path d="M40 120 L43 127 L51 127 L45 132 L48 140 L40 135 L32 140 L35 132 L29 127 L37 127 Z" transform="scale(0.5) translate(20, 180)"/>
+  </g>
+
+  <!-- سال تاسیس (می‌توانید عدد دلخواه بگذارید) -->
+  <text x="100" y="170" text-anchor="middle" fill="white" font-size="12" font-family="Arial" font-weight="bold">۱۳۴۵</text>
+
+  <!-- نام مدرسه به فارسی -->
+  <text x="100" y="45" text-anchor="middle" fill="white" font-size="14" font-family="Vazir, Arial" font-weight="bold">دبیرستان</text>
+  <text x="100" y="65" text-anchor="middle" fill="#FE8660" font-size="16" font-family="Vazir, Arial" font-weight="bold">شهید بهشتی</text>
+
+  <!-- دایره‌های ریز تزئینی دور تا دور -->
+  <circle cx="40" cy="40" r="3" fill="#FE8660" opacity="0.5"/>
+  <circle cx="160" cy="40" r="3" fill="#FE8660" opacity="0.5"/>
+  <circle cx="40" cy="160" r="3" fill="#FE8660" opacity="0.5"/>
+  <circle cx="160" cy="160" r="3" fill="#FE8660" opacity="0.5"/>
+  <circle cx="60" cy="25" r="2" fill="white" opacity="0.6"/>
+  <circle cx="140" cy="25" r="2" fill="white" opacity="0.6"/>
+</svg>
