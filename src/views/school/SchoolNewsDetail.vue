@@ -102,6 +102,7 @@ export default {
 
       setTimeout(()=>{
         this.news=mock;
+        document.title = this.news.title ;
       },500);
 
     }

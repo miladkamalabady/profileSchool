@@ -1,7 +1,7 @@
 {
-  "name": "mymedu",
+  "name": "schoolsprofile",
   "version": "5.1.0",
-  "description": "سامانه پروفایل",
+  "description": "سامانه پروفایل مدرسه",
   "author": "مهندس فراهانی",
   "private": true,
   "scripts": {

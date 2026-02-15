@@ -2,6 +2,13 @@ import store from '../store'
 import { isAuthGuardActive } from '../constants/config'
 
 export default (to, from, next) => {
+  const baseTitle = 'سامانه مدارس'
+  
+  if (to.meta.title) {
+    document.title = `${to.meta.title} | ${baseTitle}`
+  } else {
+    document.title = baseTitle
+  }
   if (!to.matched.some(r => r.meta.loginRequired)) {
     return next()
   }

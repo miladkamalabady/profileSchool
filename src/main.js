@@ -2,6 +2,7 @@ import Vue from 'vue'
 import App from './App'
 
 
+document.title = 'سامانه مدارس';
 // BootstrapVue add
 import { BootstrapVue, IconsPlugin } from 'bootstrap-vue'
 Vue.use(IconsPlugin)
@@ -71,7 +72,6 @@ Vue.component('piaf-breadcrumb', Breadcrumb);
 Vue.component('b-refresh-button', RefreshButton);
 Vue.component('b-colxx', Colxx);
 Vue.component('vue-perfect-scrollbar', vuePerfectScrollbar);
-
 
 export default new Vue({
   i18n,
