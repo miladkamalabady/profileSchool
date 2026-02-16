@@ -68,35 +68,38 @@ const routes = [
   },// ===== Admin Panel =====
   {
     path: "/admin",
+     component: () => import("./views/admin/AdminLayout"),
     meta: { title: 'پنل ادمین' },
     redirect: "/admin/dashboard",
     // meta: { loginRequired: true },
+    children: [
+      {
+        path: "dashboard",
+        name: "adminDashboard",
+        component: () => import("./views/admin/AdminDashboard"),
+        meta: { title: 'داشبورد ادمین' },
+      },
+      {
+        path: "news",
+        name: "adminNews",
+        component: () => import("./views/admin/AdminNews"),
+        meta: { title: 'پنل ادمین اخبار', role: UserRole.Principal }
+      },
+      {
+        path: "news/create",
+        name: "adminNewsCreate",
+        component: () => import("./views/admin/AdminCreateActivity"),
+        meta: { title: 'ایجاد خبر', role: UserRole.Principal }
+      },
+      {
+        path: "activities/create",
+        name: "adminActivities",
+        component: () => import("./views/admin/AdminActivities"),
+        meta: { title: 'ایجاد فعالیت', role: UserRole.Principal }
+      }
+    ]
   },
-  {
-    path: "",
-    path:"dashboard",
-    name: "adminDashboard",
-    component: () => import("./views/admin/AdminDashboard"),
-    meta: { title: 'داشبورد ادمین' },
-  },
-  {
-    path: "/admin/news",
-    name: "adminNews",
-    component: () => import("./views/admin/AdminNews"),
-    meta: { title: 'پنل ادمین اخبار', role: UserRole.Principal }
-  },
-  {
-    path: "/admin/news/create",
-    name: "adminNewsCreate",
-    component: () => import("./views/admin/AdminCreateActivity"),
-    meta: { title: 'ایجاد خبر', role: UserRole.Principal }
-  },
-  {
-    path: "/admin/activities/create",
-    name: "adminActivities",
-    component: () => import("./views/admin/AdminActivities"),
-    meta: { title: 'ایجاد فعالیت', role: UserRole.Principal }
-  },
+  
   {
     name: "home",
     path: '/home',
