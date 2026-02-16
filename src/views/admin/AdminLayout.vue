@@ -7,6 +7,7 @@
 
       <b-collapse id="admin-nav-collapse" is-nav>
         <b-navbar-nav>
+          <b-nav-item to="/home" exact-active-class="active">خانه</b-nav-item>
           <b-nav-item to="/admin/dashboard" exact-active-class="active">داشبورد</b-nav-item>
           <b-nav-item to="/admin/news" exact-active-class="active">اخبار</b-nav-item>
           <b-nav-item to="/admin/news/create" exact-active-class="active">ایجاد خبر</b-nav-item>

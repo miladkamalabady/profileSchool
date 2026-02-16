@@ -7,10 +7,9 @@
       <img src="/assets/img/school-error.svg" class="error-img">
 
       <h3>مدرسه یافت نشد</h3>
-
+{{ schoolInfoData }}
       <p>{{ pageError }}</p>
-
-      <b-button variant="primary" to="/school/12345678">
+      <b-button variant="primary" :to="`/school/${schoolInfoData?.schoolId}`">
         بازگشت به صفحه اصلی
       </b-button>
     </div>
@@ -120,7 +119,7 @@
           </div>
         </b-col>
       </b-row>
-      <b-modal v-model="showProfileModal"  size="xl" :title="activeProfile.title" centered hide-footer modal-class="school-profile-modal"
+      <b-modal v-model="showProfileModal" size="xl" :title="activeProfile.title" centered hide-footer modal-class="school-profile-modal"
         body-class="school-profile-modal-body">
         <p class="profile-modal-desc">{{ activeProfile.description }}</p>
         <ul class="profile-detail-list" v-if="activeProfile.items?.length">
@@ -188,7 +187,7 @@
 
           <b-col cols="6" md="3" class="stat-item">
             <img src="/assets/img/bottom3.png" class="stat-icon">
-            <div class="stat-number">{{ counters.staff }}</div>
+            <div class="stat-number">{{ counters.teacherCount }}</div>
             <div class="stat-title">تعداد پرسنل مدرسه</div>
           </b-col>
 
@@ -308,7 +307,7 @@ export default {
       statsTarget: {
         students: 420,
         classes: 18,
-        staff: 32,
+        teacherCount: 32,
         parents: 12
       },
       statsStarted: false
@@ -316,6 +315,7 @@ export default {
   },
 
   created() {
+    if(this.$route.params.schoolId)
     this.schoolInfoData.schoolId = this.$route.params.schoolId;
     if (!this.schoolInfoData?.schoolId) {
       this.pageError = "کد مدرسه مشخص نشده است";
@@ -367,7 +367,7 @@ export default {
 
         let start = 0;
         const end = this.statsTarget[key];
-        const stepTime = Math.max(Math.floor(duration / end), 20);
+        const stepTime = Math.max(Math.floor(duration / end), 10);
 
         const timer = setInterval(() => {
           start += 1;
@@ -436,7 +436,7 @@ export default {
           id: 1,
           title: "برگزاری جشن دهه فجر",
           summary: "مراسم با حضور دانش‌آموزان و اولیا برگزار شد.",
-          image: "/assets/img/22.jpg"
+          image: "/assets/img/im4.png"
         };
 
         const storedSchoolInfo = localStorage.getItem(SCHOOL_INFO_STORAGE_KEY);
@@ -455,11 +455,13 @@ export default {
 
         this.statsTarget.students = Number(this.schoolInfoData.studentCount) || 0;
         this.statsTarget.classes = Number(this.schoolInfoData.physicalClassCount) || 0;
+        this.statsTarget.teacherCount = Number(this.schoolInfoData.teacherCount) || 0;
+        this.statsTarget.parents = Number(this.schoolInfoData.parents) || 0;
         this.mapLat = Number(this.schoolInfoData.latitude) || this.mapLat;
         this.mapLng = Number(this.schoolInfoData.longitude) || this.mapLng;
 
         this.news = [
-          { id: 1, title: "مسابقات 1", summary: "دانش‌آموزان مقام دوم منطقه را کسب کردند", date: "1404/11/02", image: "/assets/img/22.jpg" }, { id: 2, title: "مسابقات 2", summary: "دانش‌آموزان مقام دوم منطقه را کسب کردند", date: "1404/11/02", image: "/assets/img/22.jpg" }, { id: 3, title: "مسابقات 3", summary: "دانش‌آموزان مقام دوم منطقه را کسب کردند", date: "1404/11/02", image: "/assets/img/22.jpg" }
+          { id: 1, title: "مسابقات 1", summary: "دانش‌آموزان مقام دوم منطقه را کسب کردند", date: "1404/11/02", image: "/assets/img/im1.png" }, { id: 2, title: "مسابقات 2", summary: "دانش‌آموزان مقام دوم منطقه را کسب کردند", date: "1404/11/02", image: "/assets/img/im2.png" }, { id: 3, title: "مسابقات 3", summary: "دانش‌آموزان مقام دوم منطقه را کسب کردند", date: "1404/11/02", image: "/assets/img/im3.png" }
         ];
         document.title = this.schoolInfoData?.name + ' | سامانه مدارس';
 

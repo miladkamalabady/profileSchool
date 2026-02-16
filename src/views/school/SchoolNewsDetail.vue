@@ -81,9 +81,9 @@ export default {
         title:"برگزاری جشن دهه فجر در مدرسه",
         date:"1404/11/12",
         images:[
-          "/assets/img/22.jpg",
-          "/assets/img/22.jpg",
-          "/assets/img/22.jpg"
+          "/assets/img/im1.png",
+          "/assets/img/im2.png",
+          "/assets/img/im3.png"
         ],
         content:`
           <p>

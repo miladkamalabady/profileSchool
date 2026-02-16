@@ -76,8 +76,8 @@ export default {
           date:"1404/10/15",
           description:"بازدید دانش‌آموزان پایه هشتم از موزه دفاع مقدس.",
           images:[
-            "/assets/img/22.jpg",
-            "/assets/img/22.jpg"
+            "/assets/img/im1.png",
+            "/assets/img/im2.png"
           ]
         },
         {
@@ -86,9 +86,9 @@ export default {
           date:"1404/11/12",
           description:"اجرای سرود دانش‌آموزی و مسابقه فرهنگی.",
           images:[
-            "/assets/img/22.jpg",
-            "/assets/img/22.jpg",
-            "/assets/img/22.jpg"
+            "/assets/img/im1.png",
+            "/assets/img/im2.png",
+            "/assets/img/im3.png"
           ]
         },
         {
@@ -97,7 +97,7 @@ export default {
           date:"1404/11/20",
           description:"دانش‌آموزان پایه نهم مقام دوم منطقه را کسب کردند.",
           images:[
-            "/assets/img/22.jpg"
+            "/assets/img/im4.png"
           ]
         }
       ];
