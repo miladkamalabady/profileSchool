@@ -96,6 +96,11 @@ const routes = [
         name: "adminActivities",
         component: () => import("./views/admin/AdminActivities"),
         meta: { title: 'ایجاد فعالیت', role: UserRole.Principal }
+      },{
+        path: "school-info",
+        name: "adminSchoolInfo",
+        component: () => import("./views/admin/AdminSchoolInfo"),
+        meta: { title: 'ثبت اطلاعات مدرسه', role: UserRole.Principal }
       }
     ]
   },

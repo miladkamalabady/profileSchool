@@ -24,35 +24,35 @@
         <b-row class="align-items-center mb-5">
           <!-- متن -->
           <b-col cols="12" md="6" class="hero-text">
-            <h1 class="hero-title">{{ school?.name }}</h1>
+            <h1 class="hero-title">{{ schoolInfoData?.name }}</h1>
             <h4 class="hero-subtitle"> همراهی در مسیر رشد و دانایی </h4>
             <p class="hero-desc"> نمایی کامل از کیفیت آموزشی و زیرساخت‌های مدرسه </p>
             <!-- <div class="logo-container">
-                <img :src="school?.logo || '/assets/img/logo1.svg'" class=" rotating-logo"/>
+                <img :src="schoolInfoData?.logo || '/assets/img/logo1.svg'" class=" rotating-logo"/>
               </div> -->
           </b-col>
           <!-- تصویر -->
           <b-col cols="12" md="6" class="hero-image">
-            <img :src="school?.coverImage || '/assets/img/logo1.svg'" class="main-image" />
+            <img :src="schoolInfoData?.coverImage || '/assets/img/logo1.svg'" class="main-image" />
           </b-col>
         </b-row>
         <b-row class="top-info-row mt-5">
           <b-col cols="12" md="3">
             <div class="rowbartop reveal-box">
               <img src="/assets/img/school.png" />
-              <span>{{ school?.name }}</span>
+              <span>{{ schoolInfoData?.name }}</span>
             </div>
           </b-col>
           <b-col cols="12" md="3">
             <div class="rowbartop reveal-box">
               <img src="/assets/img/phone.png" />
-              <span>{{ school?.phone }}</span>
+              <span>{{ schoolInfoData?.phone }}</span>
             </div>
           </b-col>
           <b-col cols="12" md="6">
             <div class="rowbartop reveal-box">
               <img src="/assets/img/location.png" />
-              <span>{{ school?.address }}</span>
+              <span>{{ schoolInfoData?.address }}</span>
             </div>
           </b-col>
         </b-row>
@@ -77,12 +77,12 @@
         </b-col>
 
         <b-col cols="12" md="3">
-          <div class="profile-card reveal-box" role="button" tabindex="0" @click="openProfileModal('educationSpaces')"
-            @keyup.enter="openProfileModal('educationSpaces')">
+          <div class="profile-card reveal-box" role="button" tabindex="0" @click="openProfileModal('schoolInfo')"
+            @keyup.enter="openProfileModal('schoolInfo')">
             <div class="icon-wrapper">
               <img src="/assets/img/row21.png" />
             </div>
-            <p>وضعیت فضاهای آموزشی</p>
+            <p>اطلاعات مدرسه</p>
             <div class="card-hover-effect"></div>
           </div>
         </b-col>
@@ -110,7 +110,7 @@
 
         <b-col cols="12" md="3">
           <div class="profile-card reveal-box">
-            <router-link :to="`/school/${schoolId}/teachers`">
+            <router-link :to="`/school/${schoolInfoData?.schoolId}/teachers`">
               <div class="icon-wrapper">
                 <img src="/assets/img/row24.png" />
               </div>
@@ -120,7 +120,8 @@
           </div>
         </b-col>
       </b-row>
-      <b-modal v-model="showProfileModal" :title="activeProfile.title" centered hide-footer>
+      <b-modal v-model="showProfileModal"  size="xl" :title="activeProfile.title" centered hide-footer modal-class="school-profile-modal"
+        body-class="school-profile-modal-body">
         <p class="profile-modal-desc">{{ activeProfile.description }}</p>
         <ul class="profile-detail-list" v-if="activeProfile.items?.length">
           <li v-for="(item, index) in activeProfile.items" :key="`${activeProfile.key}-${index}`">
@@ -144,7 +145,7 @@
             <span class="badge badge-warning mb-2">این هفته در مدرسه</span>
             <h4>{{ featured.title }}</h4>
             <p class="summary"> {{ featured.summary }} </p>
-            <b-button variant="primary" :to="`/school/${schoolId}/news/${featured.id}`">
+            <b-button variant="primary" :to="`/school/${schoolInfoData?.schoolId}/news/${featured.id}`">
               مشاهده خبر
             </b-button>
           </div>
@@ -159,7 +160,7 @@
             <h6>{{ item.title }}</h6>
             <small class="text-muted">{{ item.date }}</small>
             <p class="mt-2">{{ item.summary }}</p>
-            <b-button size="sm" variant="outline-primary" :to="`/school/${schoolId}/news/${item.id}`">
+            <b-button size="sm" variant="outline-primary" :to="`/school/${schoolInfoData?.schoolId}/news/${item.id}`">
               ادامه
             </b-button>
           </b-card>
@@ -206,11 +207,13 @@
 </template>
 
 <script>
+ import { schoolInfoData as defaultSchoolInfoData, SCHOOL_INFO_STORAGE_KEY } from "../../data/dataConst";
 export default {
   data() {
     return {
-      school: null,
-      schoolId: null,
+      schoolInfoData: {
+        ...defaultSchoolInfoData
+      },
       featured: null,
       news: [],
       pageError: null,
@@ -224,40 +227,76 @@ export default {
         description: '',
         items: []
       },
+      schoolInfoFields: {
+        schoolInfo: [
+          { key: 'spaceCode', label: 'کد فضا' },
+          { key: 'province', label: 'استان' },
+          { key: 'county', label: 'شهرستان' },
+          { key: 'city', label: 'شهر' },
+          { key: 'village', label: 'روستا' },
+          { key: 'educationDistrict', label: 'منطقه آموزشی' },
+          { key: 'settlementType', label: 'نوع محل استقرار' },
+          { key: 'landArea', label: 'مساحت عرصه' },
+          { key: 'address', label: 'آدرس' },
+          { key: 'postalCode', label: 'کدپستی' },
+          { key: 'phone', label: 'تلفن' },
+          { key: 'operationYear', label: 'سال بهره برداری' },
+          { key: 'buildingCount', label: 'تعداد ساختمان' },
+          { key: 'physicalClassCount', label: 'تعداد کلاس فیزیکی' },
+          { key: 'infrastructureArea', label: 'زیربنا' },
+          { key: 'floorCount', label: 'تعداد طبقه' },
+          { key: 'classArea', label: 'مساحت کلاس' },
+          { key: 'schoolId', label: 'کد مدرسه (واحد سازمانی)' },
+          { key: 'administrationType', label: 'نوع اداره' },
+          { key: 'studentCount', label: 'تعداد دانش آموز' },
+          { key: 'accountTitle', label: 'شماره حساب' }
+        ],
+        physicalEquipment: [
+          { key: 'coolingSystem', label: 'سیستم سرمایشی' },
+          { key: 'heatingSystem', label: 'سیستم گرمایشی' },
+          { key: 'greenSpaceArea', label: 'مساحت فضای سبز' },
+          { key: 'administrativeArea', label: 'زیربنای اداری' },
+          { key: 'laboratoryArea', label: 'زیربنای آزمایشگاه' },
+          { key: 'workshopArea', label: 'زیربنای کارگاه' },
+          { key: 'computerSiteArea', label: 'زیربنای سایت رایانه' },
+          { key: 'libraryArea', label: 'زیربنای کتابخانه' },
+          { key: 'prayerArea', label: 'زیربنای نمازخانه' },
+          { key: 'multiPurposeHallArea', label: 'زیربنای سالن چندمنظوره' },
+          { key: 'healthRoomArea', label: 'زیربنای اتاق بهداشت' },
+          { key: 'warehouseArea', label: 'زیربنای انبار' },
+          { key: 'buffetArea', label: 'زیربنای بوفه' },
+          { key: 'pantryArea', label: 'زیربنای آبدارخانه' },
+          { key: 'restroomArea', label: 'زیربنای توالت و دستشویی' },
+          { key: 'engineRoomArea', label: 'زیربنای موتورخانه' },
+          { key: 'janitorArea', label: 'زیربنای سرایداری' },
+          { key: 'audioVisualArea', label: 'زیربنای سمعی بصری' },
+          { key: 'assemblyHallArea', label: 'زیربنای سالن اجتماعات' },
+          { key: 'counselingRoomArea', label: 'زیربنای اتاق مشاوره' },
+          { key: 'coveredParkingArea', label: 'زیربنای پارکینگ مسقف' },
+        ],
+        smartFacilities: [
+          { key: 'smartClassCount', label: 'کلاس هوشمند' },
+          { key: 'internetStatus', label: 'اینترنت مدرسه' },
+          { key: 'smartBoardStatus', label: 'تخته هوشمند' },
+          { key: 'onlineEducationStatus', label: 'سامانه آموزش آنلاین' }
+        ]
+      },
       profileDetails: {
-        educationSpaces: {
-          key: 'educationSpaces',
-          title: 'وضعیت فضاهای آموزشی',
-          description: 'نمای کلی از استاندارد فضای آموزشی مدرسه',
-
-          items: [
-            { label: 'تعداد کلاس‌های فعال', value: '۱۸ کلاس' },
-            { label: 'میانگین تراکم هر کلاس', value: '۲۶ دانش‌آموز' },
-            { label: 'وضعیت آزمایشگاه', value: '۲ آزمایشگاه فعال' },
-            { label: 'کتابخانه', value: 'فعال با ۳۲۰۰ جلد کتاب' }
-          ]
+        schoolInfo: {
+          key: 'schoolInfo',
+          title: 'اطلاعات مدرسه',
+          description: 'جزئیات کامل اطلاعات ثبتی، فضاها و زیرساخت‌های مدرسه',
+          items: []
         },
         physicalEquipment: {
           key: 'physicalEquipment',
           title: 'وضعیت تجهیزات فیزیکی',
-          description: 'چکیده‌ای از امکانات فیزیکی و پشتیبانی مدرسه',
-          items: [
-            { label: 'صندلی و میز استاندارد', value: '۹۵٪ کلاس‌ها' },
-            { label: 'تجهیزات سرمایش/گرمایش', value: 'نوسازی‌شده' },
-            { label: 'وضعیت سالن ورزشی', value: 'فعال و قابل استفاده' },
-            { label: 'ایمنی و اطفای حریق', value: 'دارای تاییدیه سال جاری' }
-          ]
+          description: 'چکیده‌ای از امکانات فیزیکی و پشتیبانی مدرسه'
         },
         smartFacilities: {
           key: 'smartFacilities',
           title: 'امکانات فناورانه و هوشمند',
           description: 'وضعیت زیرساخت فناوری برای آموزش هوشمند',
-          items: [
-            { label: 'کلاس هوشمند', value: '۱۲ کلاس' },
-            { label: 'اینترنت مدرسه', value: 'فیبر نوری پرسرعت' },
-            { label: 'تخته هوشمند', value: 'در ۷۰٪ کلاس‌ها' },
-            { label: 'سامانه آموزش آنلاین', value: 'فعال برای اولیا و دانش‌آموزان' }
-          ]
         }
       },
       counters: {
@@ -277,8 +316,8 @@ export default {
   },
 
   created() {
-    this.schoolId = this.$route.params.schoolId;
-    if (!this.schoolId) {
+    this.schoolInfoData.schoolId = this.$route.params.schoolId;
+    if (!this.schoolInfoData?.schoolId) {
       this.pageError = "کد مدرسه مشخص نشده است";
       return;
     }
@@ -288,6 +327,16 @@ export default {
   }, computed: {
     mapEmbedUrl() {
       return `https://maps.google.com/maps?q=${this.mapLat},${this.mapLng}&z=15&output=embed`;
+    },
+    schoolInfoItems() {
+      const categoryEntries = Object.entries(this.schoolInfoFields);
+      return categoryEntries.reduce((accumulator, [categoryKey, fields]) => {
+        accumulator[categoryKey] = fields.map(field => ({
+          label: field.label,
+          value: this.schoolInfoData[field.key] || '-'
+        }));
+        return accumulator;
+      }, {});
     }
   },
   methods: {
@@ -342,10 +391,11 @@ export default {
     }, openProfileModal(key) {
       const selectedProfile = this.profileDetails[key];
       if (!selectedProfile) return;
+      const profileItems = this.schoolInfoItems[key] || [];
 
       this.activeProfile = {
         ...selectedProfile,
-        items: [...selectedProfile.items]
+        items: [...profileItems]
       };
       this.showProfileModal = true;
     },
@@ -388,19 +438,30 @@ export default {
           summary: "مراسم با حضور دانش‌آموزان و اولیا برگزار شد.",
           image: "/assets/img/22.jpg"
         };
-        this.school = {
-          name: "دبیرستان شهید بهشتی",
-          principal: "آقای محمدی",
-          phone: "021-33445566",
-          address: "تهران، میدان فردوسی، خیابان فلاح پور، ساختمان باهنر",
-          // logo: "assets/img/imageMain.png",
-          logo: "/assets/img/logo2.svg",
-          coverImage: "/assets/img/imageMain.svg"
-        };
+
+        const storedSchoolInfo = localStorage.getItem(SCHOOL_INFO_STORAGE_KEY);
+        if (storedSchoolInfo) {
+          try {
+            this.schoolInfoData = {
+              ...defaultSchoolInfoData,
+              ...JSON.parse(storedSchoolInfo)
+            };
+          } catch (error) {
+            this.schoolInfoData = {
+              ...defaultSchoolInfoData
+            };
+          }
+        }
+
+        this.statsTarget.students = Number(this.schoolInfoData.studentCount) || 0;
+        this.statsTarget.classes = Number(this.schoolInfoData.physicalClassCount) || 0;
+        this.mapLat = Number(this.schoolInfoData.latitude) || this.mapLat;
+        this.mapLng = Number(this.schoolInfoData.longitude) || this.mapLng;
+
         this.news = [
           { id: 1, title: "مسابقات 1", summary: "دانش‌آموزان مقام دوم منطقه را کسب کردند", date: "1404/11/02", image: "/assets/img/22.jpg" }, { id: 2, title: "مسابقات 2", summary: "دانش‌آموزان مقام دوم منطقه را کسب کردند", date: "1404/11/02", image: "/assets/img/22.jpg" }, { id: 3, title: "مسابقات 3", summary: "دانش‌آموزان مقام دوم منطقه را کسب کردند", date: "1404/11/02", image: "/assets/img/22.jpg" }
         ];
-        document.title = this.school.name + ' | سامانه مدارس';
+        document.title = this.schoolInfoData?.name + ' | سامانه مدارس';
 
       } catch (e) {
         this.pageError = "خطا در ارتباط با سرور";
@@ -786,6 +847,11 @@ a {
   margin: 0;
   padding: 0;
   list-style: none;
+  overflow-y: auto;
+  padding-left: 2px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
 }
 
 .profile-detail-list li {
@@ -794,6 +860,10 @@ a {
   align-items: center;
   gap: 10px;
   padding: 10px 0;
+  border-bottom: 1px dashed #d7dce2;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 12px 0;
   border-bottom: 1px dashed #d7dce2;
 }
 
@@ -810,6 +880,20 @@ a {
 .detail-value {
   color: #2671BF;
   font-weight: 500;
+   text-align: left;
+  direction: rtl;
+  word-break: break-word;
+  max-width: 58%;
+}
+
+
+:deep(.school-profile-modal .modal-title) {
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+:deep(.school-profile-modal-body) {
+  padding: 1rem 1.25rem;
 }
 
 /* تنظیمات ریسپانسیو */
@@ -818,7 +902,35 @@ a {
     font-size: 24px;
   }
 
+:deep(.school-profile-modal .modal-dialog) {
+    max-width: calc(100vw - 1rem);
+    margin: 0.5rem auto;
+  }
 
+  :deep(.school-profile-modal-body) {
+    padding: 0.75rem;
+  }
+
+  .profile-modal-desc {
+    font-size: 14px;
+  }
+
+  .profile-detail-list {
+    max-height: 62vh;
+  }
+
+  .profile-detail-list li {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .detail-label,
+  .detail-value {
+    width: 100%;
+    max-width: 100%;
+    text-align: right;
+  }
   .icon-wrapper {
     width: 70px;
     height: 70px;

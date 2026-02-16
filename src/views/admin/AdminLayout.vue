@@ -11,6 +11,7 @@
           <b-nav-item to="/admin/news" exact-active-class="active">اخبار</b-nav-item>
           <b-nav-item to="/admin/news/create" exact-active-class="active">ایجاد خبر</b-nav-item>
           <b-nav-item to="/admin/activities/create" exact-active-class="active">فعالیت‌ها</b-nav-item>
+          <b-nav-item to="/admin/school-info" exact-active-class="active">ثبت اطلاعات مدرسه</b-nav-item>
         </b-navbar-nav>
       </b-collapse>
     </b-navbar>

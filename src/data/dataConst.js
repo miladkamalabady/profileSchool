@@ -1,17 +1,55 @@
-export const  notifs= [
-      {"title": "اطلاعیه شماره دو",
-      "content": "بزودی",
-    tarikh: "1404/11/05",
-    id:6,
-        isNew: true
-  },{id:1,
-      "title": "آیین‌نامه مدرسه",
-      "content": "آئین نامه مدرسه",
-      "tarikh":"1404/11/02"
-    },
-  
-    ]
+export const schoolInfoData = {
+  schoolId: 12345678,
+  principal: "آقای محمدی",
+  coverImage: "/assets/img/imageMain.svg",
+  name: 'دبیرستان شهید بهشتی',
+  spaceCode: 'SP-1142',
+  province: 'تهران',
+  county: 'تهران',
+  city: 'تهران',
+  village: '---',
+  educationDistrict: 'منطقه ۶',
+  settlementType: 'شهری',
+  latitude: '33.5303',
+  longitude: '52.21863',
+  landArea: '۳۲۰۰ مترمربع',
+  address: 'تهران، میدان فردوسی، خیابان فلاح پور، ساختمان باهنر',
+  postalCode: '1135689784',
+  phone: '021-33445566',
+  operationYear: '۱۳۸۴',
+  buildingCount: '۲',
+  physicalClassCount: '۱۸',
+  infrastructureArea: '۲۴۰۰ مترمربع',
+  floorCount: '۳',
+  coolingSystem: 'اسپیلت',
+  heatingSystem: 'شوفاژ',
+  greenSpaceArea: '۶۰۰ مترمربع',
+  administrativeArea: '۱۸۰ مترمربع',
+  laboratoryArea: '۱۴۰ مترمربع',
+  workshopArea: '۱۱۰ مترمربع',
+  computerSiteArea: '۱۳۰ مترمربع',
+  libraryArea: '۱۲۰ مترمربع',
+  prayerArea: '۱۵۰ مترمربع',
+  multiPurposeHallArea: '۳۲۰ مترمربع',
+  healthRoomArea: '۳۵ مترمربع',
+  warehouseArea: '۶۰ مترمربع',
+  buffetArea: '۲۵ مترمربع',
+  pantryArea: '۲۰ مترمربع',
+  restroomArea: '۹۰ مترمربع',
+  engineRoomArea: '۴۵ مترمربع',
+  janitorArea: '۵۵ مترمربع',
+  audioVisualArea: '۷۰ مترمربع',
+  assemblyHallArea: '۲۸۰ مترمربع',
+  counselingRoomArea: '۳۰ مترمربع',
+  coveredParkingArea: '۱۸۰ مترمربع',
+  classArea: '۵۵ مترمربع',
+  administrationType: 'دولتی',
+  studentCount: '۴۲۰',
+  accountTitle: '6037-9911-0088-7755',
+  smartClassCount: '۱۲ کلاس',
+  internetStatus: 'فیبر نوری پرسرعت',
+  onlineEducationStatus: 'فعال برای اولیا و دانش‌آموزان'
+};
 
-
-export default notifs
+export const SCHOOL_INFO_STORAGE_KEY = "schoolInfoData";
 
