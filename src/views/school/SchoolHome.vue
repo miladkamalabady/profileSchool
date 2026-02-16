@@ -19,41 +19,44 @@
 
   <div class="school-page" v-else>
     <b-container fluid class="hero-school px-4">
-      <b-row class="align-items-center mb-4">
-        <!-- متن -->
-        <b-col cols="12" md="6" class="hero-text">
-          <h1 class="hero-title">{{ school?.name }}</h1>
-          <h4 class="hero-subtitle"> همراهی در مسیر رشد و دانایی </h4>
-          <p class="hero-desc"> نمایی کامل از کیفیت آموزشی و زیرساخت‌های مدرسه </p>
-          <!-- <div class="logo-container">
-              <img :src="school?.logo || '/assets/img/logo1.svg'" class=" rotating-logo"/>
-            </div> -->
-        </b-col>
-        <!-- تصویر -->
-        <b-col cols="12" md="6" class="hero-image">
-          <img :src="school?.coverImage || '/assets/img/logo1.svg'" class="main-image" />
-        </b-col>
-      </b-row>
-      <b-row class="top-info-row ">
-        <b-col cols="12" md="3">
-          <div class="rowbartop reveal-box">
-            <img src="/assets/img/school.png" />
-            <span>{{ school?.name }}</span>
-          </div>
-        </b-col>
-        <b-col cols="12" md="3">
-          <div class="rowbartop reveal-box">
-            <img src="/assets/img/phone.png" />
-            <span>{{ school?.phone }}</span>
-          </div>
-        </b-col>
-        <b-col cols="12" md="6">
-          <div class="rowbartop reveal-box">
-            <img src="/assets/img/location.png" />
-            <span>{{ school?.address }}</span>
-          </div>
-        </b-col>
-      </b-row>
+
+      <div class="hero-content">
+        <b-row class="align-items-center mb-5">
+          <!-- متن -->
+          <b-col cols="12" md="6" class="hero-text">
+            <h1 class="hero-title">{{ school?.name }}</h1>
+            <h4 class="hero-subtitle"> همراهی در مسیر رشد و دانایی </h4>
+            <p class="hero-desc"> نمایی کامل از کیفیت آموزشی و زیرساخت‌های مدرسه </p>
+            <!-- <div class="logo-container">
+                <img :src="school?.logo || '/assets/img/logo1.svg'" class=" rotating-logo"/>
+              </div> -->
+          </b-col>
+          <!-- تصویر -->
+          <b-col cols="12" md="6" class="hero-image">
+            <img :src="school?.coverImage || '/assets/img/logo1.svg'" class="main-image" />
+          </b-col>
+        </b-row>
+        <b-row class="top-info-row mt-5">
+          <b-col cols="12" md="3">
+            <div class="rowbartop reveal-box">
+              <img src="/assets/img/school.png" />
+              <span>{{ school?.name }}</span>
+            </div>
+          </b-col>
+          <b-col cols="12" md="3">
+            <div class="rowbartop reveal-box">
+              <img src="/assets/img/phone.png" />
+              <span>{{ school?.phone }}</span>
+            </div>
+          </b-col>
+          <b-col cols="12" md="6">
+            <div class="rowbartop reveal-box">
+              <img src="/assets/img/location.png" />
+              <span>{{ school?.address }}</span>
+            </div>
+          </b-col>
+        </b-row>
+      </div>
       <!-- فلش اسکرول -->
       <div class="scroll-indicator" @click="scrollToSection">
         <span class="mouse">
@@ -67,8 +70,6 @@
 
     <!-- محتوای اصلی با قابلیت اسکرول -->
     <b-container id="school-section">
-
-
       <b-row class="top-info-row">
         <b-col cols="12" class="section-header">
           <h2 class="section-title">پروفایل مدرسه</h2>
@@ -76,7 +77,8 @@
         </b-col>
 
         <b-col cols="12" md="3">
-          <div class="profile-card reveal-box">
+          <div class="profile-card reveal-box" role="button" tabindex="0" @click="openProfileModal('educationSpaces')"
+            @keyup.enter="openProfileModal('educationSpaces')">
             <div class="icon-wrapper">
               <img src="/assets/img/row21.png" />
             </div>
@@ -85,7 +87,8 @@
           </div>
         </b-col>
         <b-col cols="12" md="3">
-          <div class="profile-card reveal-box">
+          <div class="profile-card reveal-box" role="button" tabindex="0" @click="openProfileModal('physicalEquipment')"
+            @keyup.enter="openProfileModal('physicalEquipment')">
             <div class="icon-wrapper">
               <img src="/assets/img/row22.png" />
             </div>
@@ -95,7 +98,8 @@
         </b-col>
 
         <b-col cols="12" md="3">
-          <div class="profile-card reveal-box">
+          <div class="profile-card reveal-box" role="button" tabindex="0" @click="openProfileModal('smartFacilities')"
+            @keyup.enter="openProfileModal('smartFacilities')">
             <div class="icon-wrapper">
               <img src="/assets/img/row23.png" />
             </div>
@@ -116,6 +120,21 @@
           </div>
         </b-col>
       </b-row>
+      <b-modal v-model="showProfileModal" :title="activeProfile.title" centered hide-footer>
+        <p class="profile-modal-desc">{{ activeProfile.description }}</p>
+        <ul class="profile-detail-list" v-if="activeProfile.items?.length">
+          <li v-for="(item, index) in activeProfile.items" :key="`${activeProfile.key}-${index}`">
+            <span class="detail-label">{{ item.label }}</span>
+            <span class="detail-value">{{ item.value }}</span>
+          </li>
+        </ul>
+      </b-modal>
+
+      <b-card class="mb-4 map-card">
+        <h5 class="mb-3">موقعیت مدرسه روی نقشه</h5>
+        <iframe class="school-map w-100" :src="mapEmbedUrl" loading="lazy"
+          referrerpolicy="no-referrer-when-downgrade"></iframe>
+      </b-card>
 
       <!-- ===== خبر ویژه ===== -->
       <b-card v-if="featured" class="featured-news mb-4">
@@ -196,7 +215,51 @@ export default {
       news: [],
       pageError: null,
       loading: true,
+      showProfileModal: false,
+      mapLat: 33.5303,
+      mapLng: 52.21863,
+      activeProfile: {
+        key: '',
+        title: '',
+        description: '',
+        items: []
+      },
+      profileDetails: {
+        educationSpaces: {
+          key: 'educationSpaces',
+          title: 'وضعیت فضاهای آموزشی',
+          description: 'نمای کلی از استاندارد فضای آموزشی مدرسه',
 
+          items: [
+            { label: 'تعداد کلاس‌های فعال', value: '۱۸ کلاس' },
+            { label: 'میانگین تراکم هر کلاس', value: '۲۶ دانش‌آموز' },
+            { label: 'وضعیت آزمایشگاه', value: '۲ آزمایشگاه فعال' },
+            { label: 'کتابخانه', value: 'فعال با ۳۲۰۰ جلد کتاب' }
+          ]
+        },
+        physicalEquipment: {
+          key: 'physicalEquipment',
+          title: 'وضعیت تجهیزات فیزیکی',
+          description: 'چکیده‌ای از امکانات فیزیکی و پشتیبانی مدرسه',
+          items: [
+            { label: 'صندلی و میز استاندارد', value: '۹۵٪ کلاس‌ها' },
+            { label: 'تجهیزات سرمایش/گرمایش', value: 'نوسازی‌شده' },
+            { label: 'وضعیت سالن ورزشی', value: 'فعال و قابل استفاده' },
+            { label: 'ایمنی و اطفای حریق', value: 'دارای تاییدیه سال جاری' }
+          ]
+        },
+        smartFacilities: {
+          key: 'smartFacilities',
+          title: 'امکانات فناورانه و هوشمند',
+          description: 'وضعیت زیرساخت فناوری برای آموزش هوشمند',
+          items: [
+            { label: 'کلاس هوشمند', value: '۱۲ کلاس' },
+            { label: 'اینترنت مدرسه', value: 'فیبر نوری پرسرعت' },
+            { label: 'تخته هوشمند', value: 'در ۷۰٪ کلاس‌ها' },
+            { label: 'سامانه آموزش آنلاین', value: 'فعال برای اولیا و دانش‌آموزان' }
+          ]
+        }
+      },
       counters: {
         students: 0,
         classes: 0,
@@ -222,6 +285,10 @@ export default {
     this.loadData();
   },
   mounted() {
+  }, computed: {
+    mapEmbedUrl() {
+      return `https://maps.google.com/maps?q=${this.mapLat},${this.mapLng}&z=15&output=embed`;
+    }
   },
   methods: {
     initStatsObserver() {
@@ -272,6 +339,15 @@ export default {
         top: el.offsetTop - 20,
         behavior: "smooth"
       });
+    }, openProfileModal(key) {
+      const selectedProfile = this.profileDetails[key];
+      if (!selectedProfile) return;
+
+      this.activeProfile = {
+        ...selectedProfile,
+        items: [...selectedProfile.items]
+      };
+      this.showProfileModal = true;
     },
     setupScrollObserver() {
       const boxes = document.querySelectorAll('.reveal-box');
@@ -319,7 +395,7 @@ export default {
           address: "تهران، میدان فردوسی، خیابان فلاح پور، ساختمان باهنر",
           // logo: "assets/img/imageMain.png",
           logo: "/assets/img/logo2.svg",
-          coverImage: "/assets/img/imageMain.png"
+          coverImage: "/assets/img/imageMain.svg"
         };
         this.news = [
           { id: 1, title: "مسابقات 1", summary: "دانش‌آموزان مقام دوم منطقه را کسب کردند", date: "1404/11/02", image: "/assets/img/22.jpg" }, { id: 2, title: "مسابقات 2", summary: "دانش‌آموزان مقام دوم منطقه را کسب کردند", date: "1404/11/02", image: "/assets/img/22.jpg" }, { id: 3, title: "مسابقات 3", summary: "دانش‌آموزان مقام دوم منطقه را کسب کردند", date: "1404/11/02", image: "/assets/img/22.jpg" }
@@ -354,7 +430,8 @@ export default {
 
 .hero-school {
   position: relative;
-
+  display: flex;
+  align-items: center;
   background: linear-gradient(135deg, #eaf3ff, #ffffff);
   padding: 10px 10px;
   border-radius: 0 0 18px 18px;
@@ -363,6 +440,11 @@ export default {
   width: 100%;
   height: 100vh;
   flex-shrink: 0;
+}
+
+.hero-content {
+  width: 100%;
+  margin-top: -20vh;
 }
 
 .main-content {
@@ -654,6 +736,7 @@ a {
   transition: all 0.3s ease;
   height: 100%;
   padding: 10%;
+  cursor: pointer;
 
   &:hover {
     transform: translateY(-8px);
@@ -697,6 +780,36 @@ a {
 .profile-card:hover .card-hover-effect {
   transform: scaleX(1);
   transform-origin: left;
+}
+
+.profile-detail-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.profile-detail-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px dashed #d7dce2;
+}
+
+.profile-modal-desc {
+  color: #5d6a79;
+  margin-bottom: 12px;
+}
+
+.detail-label {
+  font-weight: 600;
+  color: #2e3d4f;
+}
+
+.detail-value {
+  color: #2671BF;
+  font-weight: 500;
 }
 
 /* تنظیمات ریسپانسیو */

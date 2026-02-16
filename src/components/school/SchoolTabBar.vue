@@ -58,7 +58,7 @@ export default {
 <style scoped>
 .school-tabbar{
   background:#f8f9fa;
-  margin-bottom:20px;
+  margin-bottom:5px;
   border-bottom:1px solid #ddd;
 }
 
