@@ -8,8 +8,6 @@ Vue.use(VueRouter);
 const routes = [
   {
     path: "/",
-    component: () => import("./views/home"),
-    meta: { title: 'سامانه مدارس' },
     redirect: `home`,
   },
   {
@@ -70,47 +68,40 @@ const routes = [
   },// ===== Admin Panel =====
   {
     path: "/admin",
-    component: () => import("./views/admin/AdminLayout"),
     meta: { title: 'پنل ادمین' },
+    redirect: "/admin/dashboard",
     // meta: { loginRequired: true },
-    children: [
-
-      {
-        path: "",
-        name: "adminDashboard",
-        component: () => import("./views/admin/AdminDashboard"),
-      },
-
-      {
-        path: "news",
-        name: "adminNews",
-        component: () => import("./views/admin/AdminNews"),
-        meta: { title: 'پنل ادمین اخبار' },
-        meta: { role: UserRole.Principal }
-      },
-      {
-        path: "news/create",
-        name: "adminNewsCreate",
-        component: () => import("./views/admin/AdminCreateActivity"),
-        meta: { title: 'ایجاد خبر' },
-        meta: { role: UserRole.Principal }
-      },
-      {
-        path: "activities/create",
-        name: "adminActivities",
-        meta: { title: 'ایجاد فعالیت' },
-        component: () => import("./views/admin/AdminActivities"),
-        meta: { role: UserRole.Principal }
-      }
-
-    ]
+  },
+  {
+    path: "",
+    path:"dashboard",
+    name: "adminDashboard",
+    component: () => import("./views/admin/AdminDashboard"),
+    meta: { title: 'داشبورد ادمین' },
+  },
+  {
+    path: "/admin/news",
+    name: "adminNews",
+    component: () => import("./views/admin/AdminNews"),
+    meta: { title: 'پنل ادمین اخبار', role: UserRole.Principal }
+  },
+  {
+    path: "/admin/news/create",
+    name: "adminNewsCreate",
+    component: () => import("./views/admin/AdminCreateActivity"),
+    meta: { title: 'ایجاد خبر', role: UserRole.Principal }
+  },
+  {
+    path: "/admin/activities/create",
+    name: "adminActivities",
+    component: () => import("./views/admin/AdminActivities"),
+    meta: { title: 'ایجاد فعالیت', role: UserRole.Principal }
   },
   {
     name: "home",
     path: '/home',
     component: () => import(/* webpackChunkName: "home" */ "./views/school/SchoolHome"),
-    meta: { title: 'خانه' },
-    meta: { loginRequired: false },
+    meta: { loginRequired: false, title: 'خانه' },
   },
   {
     path: "/error",
@@ -129,15 +120,11 @@ const routes = [
 ];
 
 const router = new VueRouter({
-  meta: {
-    title: 'معرفی مدرسه',
-    description: 'آشنایی با امکانات، کادر آموزشی و برنامه‌های مدرسه'
-  },
   linkActiveClass: "active",
   routes,
   mode: "history",
 });
-router.beforeEach(AuthGuard);
+// router.beforeEach(AuthGuard);
 router.afterEach((to) => {
 
   const defaultTitle = 'سامانه مدارس';
