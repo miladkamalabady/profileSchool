@@ -1,178 +1,311 @@
 <template>
-
   <!-- ===== خطای مدرسه ===== -->
   <div v-if="pageError" class="school-error">
-
     <div class="error-box">
       <img src="/assets/img/school-error.svg" class="error-img">
-
       <h3>مدرسه یافت نشد</h3>
-{{ schoolInfoData }}
       <p>{{ pageError }}</p>
       <b-button variant="primary" :to="`/school/${schoolInfoData?.schoolId}`">
         بازگشت به صفحه اصلی
       </b-button>
     </div>
-
   </div>
 
   <div class="school-page" v-else>
-    <b-container fluid class="hero-school px-4">
-
-      <div class="hero-content">
-        <b-row class="align-items-center mb-5">
-          <!-- متن -->
+    <!-- بخش هدر -->
+    <b-container fluid class="hero-school px-3 px-md-4">
+      <div class="hero-content" id="top-section">
+        <b-row class="align-items-center mb-2">
           <b-col cols="12" md="6" class="hero-text">
             <h1 class="hero-title">{{ schoolInfoData?.name }}</h1>
-            <h4 class="hero-subtitle"> همراهی در مسیر رشد و دانایی </h4>
-            <p class="hero-desc"> نمایی کامل از کیفیت آموزشی و زیرساخت‌های مدرسه </p>
-            <!-- <div class="logo-container">
-                <img :src="schoolInfoData?.logo || '/assets/img/logo1.svg'" class=" rotating-logo"/>
-              </div> -->
+            <h4 class="hero-subtitle">مدرسه‌ای برای رشد، خلاقیت و آینده‌ای روشن ✨</h4>
+            <p class="hero-desc">ثبت‌نام پایه هفتم آغاز شد</p>
           </b-col>
-          <!-- تصویر -->
           <b-col cols="12" md="6" class="hero-image">
             <img :src="schoolInfoData?.coverImage || '/assets/img/logo1.svg'" class="main-image" />
           </b-col>
         </b-row>
-        <b-row class="top-info-row mt-5">
-          <b-col cols="12" md="3">
+
+        <b-row class="top-info-row mt-2">
+          <b-col cols="12" md="3" class="mb-2 mb-md-0">
             <div class="rowbartop reveal-box">
               <img src="/assets/img/school.png" />
-              <span>{{ schoolInfoData?.name }}</span>
+              <span class="text-truncate">{{ schoolInfoData?.name }}</span>
             </div>
           </b-col>
-          <b-col cols="12" md="3">
+          <b-col cols="12" md="3" class="mb-2 mb-md-0">
             <div class="rowbartop reveal-box">
               <img src="/assets/img/phone.png" />
-              <span>{{ schoolInfoData?.phone }}</span>
+              <span dir="ltr" class="text-truncate">{{ schoolInfoData?.phone }}</span>
             </div>
           </b-col>
           <b-col cols="12" md="6">
             <div class="rowbartop reveal-box">
               <img src="/assets/img/location.png" />
-              <span>{{ schoolInfoData?.address }}</span>
+              <span class="text-truncate">{{ schoolInfoData?.address }}</span>
             </div>
           </b-col>
         </b-row>
       </div>
-      <!-- فلش اسکرول -->
-      <div class="scroll-indicator" @click="scrollToSection">
+
+      <div class="scroll-indicator " style="position:absolute;bottom:100px;"  @click="scrollToSection('school-section')">
         <span class="mouse">
           <span class="wheel"></span>
         </span>
         <div class="arrow"></div>
       </div>
-
     </b-container>
 
+    <!-- بخش پروفایل مدرسه -->
+    <b-container id="school-section" class="px-3 px-md-4">
+      <div class="h-100" style="min-height: 100vh;">
+        <b-row class="top-info-row">
+          <b-col cols="12" class="section-header">
+            <h2 class="section-title">پروفایل مدرسه</h2>
+            <div class="title-underline"></div>
+          </b-col>
 
-    <!-- محتوای اصلی با قابلیت اسکرول -->
-    <b-container id="school-section">
-      <b-row class="top-info-row">
+          <!-- کارت‌های پروفایل - در موبایل ۲ ستونه -->
+          <b-col cols="6" md="3" class="mb-3">
+            <div class="profile-card reveal-box" role="button" tabindex="0" @click="openProfileModal('schoolInfo')"
+              @keyup.enter="openProfileModal('schoolInfo')">
+              <div class="icon-wrapper">
+                <img src="/assets/img/row21.png" />
+              </div>
+              <div class="card-hover-effect"></div>
+            </div>
+          </b-col>
+
+          <b-col cols="6" md="3" class="mb-3">
+            <div class="profile-card reveal-box" role="button" tabindex="0"
+              @click="openProfileModal('physicalEquipment')" @keyup.enter="openProfileModal('physicalEquipment')">
+              <div class="icon-wrapper">
+                <img src="/assets/img/row22.png" />
+              </div>
+              <div class="card-hover-effect"></div>
+            </div>
+          </b-col>
+
+          <b-col cols="6" md="3" class="mb-3">
+            <div class="profile-card reveal-box" role="button" tabindex="0" @click="openProfileModal('smartFacilities')"
+              @keyup.enter="openProfileModal('smartFacilities')">
+              <div class="icon-wrapper">
+                <img src="/assets/img/row23.png" />
+              </div>
+              <div class="card-hover-effect"></div>
+            </div>
+          </b-col>
+
+          <b-col cols="6" md="3" class="mb-3">
+            <div class="profile-card reveal-box">
+              <router-link :to="`/school/${schoolInfoData?.schoolId}/teachers`">
+                <div class="icon-wrapper">
+                  <img src="/assets/img/row24.png" />
+                </div>
+                <div class="card-hover-effect"></div>
+              </router-link>
+            </div>
+          </b-col>
+        </b-row>
+
+        <!-- چرا مدرسه ما - در موبایل ۲ ستونه -->
+        <b-row class="top-info-row mt-2">
+          <b-col cols="12" class="text-center">
+            <h2 class="section-title">چرا مدرسه ما؟</h2>
+          </b-col>
+
+          <b-col cols="6" md="3" class="mb-3">
+            <b-card class="text-center rounded h-100">
+              <div class="feature-icon mb-2">🎓</div>
+              <p class="mb-1 fw-bold">کادر آموزشی مجرب</p>
+              <label class="small summary">دبیران با سابقه بالای ۱۵ سال</label>
+            </b-card>
+          </b-col>
+
+          <b-col cols="6" md="3" class="mb-3">
+            <b-card class="text-center rounded h-100">
+              <div class="feature-icon mb-2">🏅</div>
+              <p class="mb-1 fw-bold">مشاوره تخصصی</p>
+              <label class="small summary">رتبه‌های استانی و کشوری</label>
+            </b-card>
+          </b-col>
+
+          <b-col cols="6" md="3" class="mb-3">
+            <b-card class="text-center rounded h-100">
+              <div class="feature-icon mb-2">🧠</div>
+              <p class="mb-1 fw-bold">مشاوره تخصصی</p>
+              <label class="small summary">رتبه‌های استانی و کشوری</label>
+            </b-card>
+          </b-col>
+
+          <b-col cols="6" md="3" class="mb-3">
+            <b-card class="text-center rounded h-100">
+              <div class="feature-icon mb-2">🏫</div>
+              <p class="mb-1 fw-bold">محیط ایمن</p>
+              <label class="small summary">فضای شاد و استاندارد</label>
+            </b-card>
+          </b-col>
+        </b-row>
+
+        <b-modal v-model="showProfileModal" size="xl" :title="activeProfile.title" centered hide-footer
+          modal-class="school-profile-modal" body-class="school-profile-modal-body">
+          <p class="profile-modal-desc">{{ activeProfile.description }}</p>
+          <ul class="profile-detail-list" v-if="activeProfile.items?.length">
+            <li v-for="(item, index) in activeProfile.items" :key="`${activeProfile.key}-${index}`">
+              <span class="detail-label">{{ item.label }}</span>
+              <span class="detail-value">{{ item.value }}</span>
+            </li>
+          </ul>
+        </b-modal>
+
+        <div class="scroll-indicator d-none d-md-flex"  @click="scrollToSection('news-section')">
+          <span class="mouse">
+            <span class="wheel"></span>
+          </span>
+          <div class="arrow"></div>
+        </div>
+      </div>
+    </b-container>
+
+    <!-- بخش اخبار -->
+    <b-container id="news-section" class="px-3 px-md-4" style="min-height: 100vh;">
+      <b-card class="featured-news mb-4">
         <b-col cols="12" class="section-header">
-          <h2 class="section-title">پروفایل مدرسه</h2>
+          <h2 class="section-title">اخبار مدرسه</h2>
           <div class="title-underline"></div>
         </b-col>
 
-        <b-col cols="12" md="3">
-          <div class="profile-card reveal-box" role="button" tabindex="0" @click="openProfileModal('schoolInfo')"
-            @keyup.enter="openProfileModal('schoolInfo')">
-            <div class="icon-wrapper">
-              <img src="/assets/img/row21.png" />
-            </div>
-            <p>اطلاعات مدرسه</p>
-            <div class="card-hover-effect"></div>
-          </div>
-        </b-col>
-        <b-col cols="12" md="3">
-          <div class="profile-card reveal-box" role="button" tabindex="0" @click="openProfileModal('physicalEquipment')"
-            @keyup.enter="openProfileModal('physicalEquipment')">
-            <div class="icon-wrapper">
-              <img src="/assets/img/row22.png" />
-            </div>
-            <p>وضعیت تجهیزات فیزیکی</p>
-            <div class="card-hover-effect"></div>
-          </div>
-        </b-col>
-
-        <b-col cols="12" md="3">
-          <div class="profile-card reveal-box" role="button" tabindex="0" @click="openProfileModal('smartFacilities')"
-            @keyup.enter="openProfileModal('smartFacilities')">
-            <div class="icon-wrapper">
-              <img src="/assets/img/row23.png" />
-            </div>
-            <p>امکانات فناورانه و هوشمند</p>
-            <div class="card-hover-effect"></div>
-          </div>
-        </b-col>
-
-        <b-col cols="12" md="3">
-          <div class="profile-card reveal-box">
-            <router-link :to="`/school/${schoolInfoData?.schoolId}/teachers`">
-              <div class="icon-wrapper">
-                <img src="/assets/img/row24.png" />
-              </div>
-              <p>پروفایل کارکنان و کادر آموزشی</p>
-              <div class="card-hover-effect"></div>
-            </router-link>
-          </div>
-        </b-col>
-      </b-row>
-      <b-modal v-model="showProfileModal" size="xl" :title="activeProfile.title" centered hide-footer modal-class="school-profile-modal"
-        body-class="school-profile-modal-body">
-        <p class="profile-modal-desc">{{ activeProfile.description }}</p>
-        <ul class="profile-detail-list" v-if="activeProfile.items?.length">
-          <li v-for="(item, index) in activeProfile.items" :key="`${activeProfile.key}-${index}`">
-            <span class="detail-label">{{ item.label }}</span>
-            <span class="detail-value">{{ item.value }}</span>
-          </li>
-        </ul>
-      </b-modal>
-
-      <b-card class="mb-4 map-card">
-        <h5 class="mb-3">موقعیت مدرسه روی نقشه</h5>
-        <iframe class="school-map w-100" :src="mapEmbedUrl" loading="lazy"
-          referrerpolicy="no-referrer-when-downgrade"></iframe>
+        <b-carousel controls indicators :interval="115000" img-width="1024" img-height="350"
+          style="min-height: 300px; height: auto;" class="mb-4">
+          <b-carousel-slide v-for="item in news" :key="item.id" img-blank>
+            <b-row class="flex-column flex-md-row">
+              <b-col cols="12" md="6" class="mb-3 mb-md-0 text-center">
+                <img :src="item.image" class=" featured-img" style="border-radius: 10px; object-fit: cover;">
+              </b-col>
+              <b-col cols="12" md="6">
+                <div class="featured-content text-center text-md-right">
+                  <span class="badge badge-warning mb-2">این هفته در مدرسه</span>
+                  <h4 class="h5 h4-md">{{ item.title }}</h4>
+                  <p class="summary small"> {{ item.summary }} </p>
+                  <b-button variant="primary" size="sm" size-md="md"
+                    :to="`/school/${schoolInfoData?.schoolId}/news/${item.id}`">
+                    مشاهده خبر
+                  </b-button>
+                </div>
+              </b-col>
+            </b-row>
+          </b-carousel-slide>
+        </b-carousel>
       </b-card>
 
-      <!-- ===== خبر ویژه ===== -->
-      <b-card v-if="featured" class="featured-news mb-4">
-        <div class="featured-wrapper">
-          <img :src="featured.image" class="featured-img">
-          <div class="featured-content">
-            <span class="badge badge-warning mb-2">این هفته در مدرسه</span>
-            <h4>{{ featured.title }}</h4>
-            <p class="summary"> {{ featured.summary }} </p>
-            <b-button variant="primary" :to="`/school/${schoolInfoData?.schoolId}/news/${featured.id}`">
-              مشاهده خبر
-            </b-button>
+      <div class="scroll-indicator" @click="scrollToSection('masir-section')">
+        <span class="mouse">
+          <span class="wheel"></span>
+        </span>
+        <div class="arrow"></div>
+      </div>
+    </b-container>
+
+    <!-- بخش مسیر رشد -->
+    <b-container id="masir-section" class="px-3 px-md-4" style="min-height: 100vh;">
+      <div class="section-header mb-0">
+        <h2 class="section-title">مسیر رشد دانش‌آموز در مدرسه</h2>
+        <div class="title-underline"></div>
+      </div>
+      <p class="section-subtitle mb-3 mb-md-4">
+        ما فقط آموزش نمی‌دهیم؛ آینده می‌سازیم
+      </p>
+
+      <div class="timeline">
+        <div v-for="(step, index) in stepsRoshd" :key="index" class="timeline-item">
+          <div class="timeline-dot">
+            <span>{{ index + 1 }}</span>
+          </div>
+          <div class="timeline-card">
+            <div class="icon">
+              <i :class="step.icon"></i>
+            </div>
+            <h3 class="h6 h5-md d-inline me-2">{{ step.title }}</h3>
+            <p class="small mb-0 d-inline">{{ step.desc }}</p>
           </div>
         </div>
-      </b-card>
+      </div>
 
-      <!-- ===== آخرین اخبار ===== -->
-      <h5 class="mb-3">آخرین اخبار</h5>
-      <b-row>
-        <b-col md="4" v-for="item in news" :key="item.id">
-          <b-card :img-src="item.image" img-top class="mb-4 news-card">
-            <h6>{{ item.title }}</h6>
-            <small class="text-muted">{{ item.date }}</small>
-            <p class="mt-2">{{ item.summary }}</p>
-            <b-button size="sm" variant="outline-primary" :to="`/school/${schoolInfoData?.schoolId}/news/${item.id}`">
-              ادامه
-            </b-button>
+      <div class="scroll-indicator" @click="scrollToSection('footer-section')">
+        <span class="mouse">
+          <span class="wheel"></span>
+        </span>
+        <div class="arrow"></div>
+      </div>
+    </b-container>
+
+    <!-- بخش نقشه و گالری -->
+    <b-container id="location-section" class="px-3 px-md-4" style="min-height: 80vh;">
+      <b-row class="featured-news">
+        <b-col cols="12" class="section-header">
+          <h2 class="section-title">موقعیت مدرسه روی نقشه</h2>
+          <div class="title-underline"></div>
+        </b-col>
+
+        <!-- در موبایل: نقشه اول، سپس کارت‌ها -->
+        <b-col cols="12" md="8" class="mb-3 mb-md-4 order-1 order-md-1">
+          <iframe class="school-map w-100" style="height: 100%; height-md: 400px;" :src="mapEmbedUrl" loading="lazy"
+            referrerpolicy="no-referrer-when-downgrade"></iframe>
+        </b-col>
+
+        <b-col cols="12" md="4" class="order-2 order-md-2">
+          <b-card class="cardmap mb-3">
+            <p class="small mb-2 text-dark fw-bold">اطلاعات عمومی</p>
+            <ul class="profile-detail-list mobile-list">
+              <li class="p-0 mb-2" v-for="(item, index) in schoolInfoItems['publicData']" :key="`${item.key}-${index}`">
+                <span class="detail-label small">{{ item.label }}:</span>
+                <span class="detail-value small">{{ item.value }}</span>
+              </li>
+            </ul>
+          </b-card>
+
+          <b-card class="cardmap mb-3">
+            <p class="small mb-2 text-dark fw-bold">اطلاعات جغرافیایی</p>
+            <ul class="profile-detail-list mobile-list">
+              <li class="p-0 mb-2"
+                v-for="(item, index) in schoolInfoItems['publicData1'].filter(x => x.label != 'آدرس')"
+                :key="`${item.key}-${index}`">
+                <span class="detail-label small">{{ item.label }}:</span>
+                <span class="detail-value small">{{ item.value }}</span>
+              </li>
+            </ul>
+            <ul class="profile-detail-list1 mt-2">
+              <li class="p-0" v-for="(item, index) in schoolInfoItems['publicData1'].filter(x => x.label == 'آدرس')"
+                :key="`${item.key}-${index}`">
+                <span class="detail-label small">{{ item.label }}:</span>
+                <span class="detail-value small">{{ item.value }}</span>
+              </li>
+            </ul>
+          </b-card>
+
+          <b-card class="cardmap">
+            <b-carousel v-if="images && images.length" controls indicators background="#ababab" :interval="3000"
+              img-width="1024" img-height="180" class="mb-4">
+              <b-carousel-slide v-for="(img, i) in images" :key="i" :img-src="img"
+                style="height:150px; height-md:200px">
+              </b-carousel-slide>
+            </b-carousel>
           </b-card>
         </b-col>
       </b-row>
+
+      <div class="scroll-indicator mb-4" @click="scrollToSection('top-section')">
+        <span class="mouse">
+          <span class="wheel"></span>
+        </span>
+        <div class="arrow up-arrow"></div>
+      </div>
     </b-container>
 
-    <!-- ===== آمار مدرسه ===== -->
-    <section class="school-stats" ref="statsSection">
-
+    <!-- بخش آمار -->
+    <section class="school-stats" ref="statsSection" id="footer-section">
       <b-container>
         <b-row class="stats-row">
-
           <b-col cols="6" md="3" class="stat-item">
             <img src="/assets/img/bottom1.png" class="stat-icon">
             <div class="stat-number">{{ counters.students }}</div>
@@ -196,24 +329,55 @@
             <div class="stat-number">{{ counters.parents }}</div>
             <div class="stat-title">تعداد انجمن اولیا</div>
           </b-col>
-
         </b-row>
       </b-container>
-
     </section>
-
   </div>
 </template>
 
 <script>
- import { schoolInfoData as defaultSchoolInfoData, SCHOOL_INFO_STORAGE_KEY } from "../../data/dataConst";
+import { schoolInfoData as defaultSchoolInfoData, SCHOOL_INFO_STORAGE_KEY } from "../../data/dataConst";
+
 export default {
   data() {
     return {
+      stepsRoshd: [
+        {
+          title: "ورود و آشنایی",
+          desc: "سنجش اولیه و آشنایی با روحیات و سطح علمی دانش‌آموز",
+          icon: "bi-door-open"
+        },
+        {
+          title: "کشف استعداد",
+          desc: "شناسایی علایق و توانایی‌ها توسط مشاوران مدرسه",
+          icon: "bi-lightbulb"
+        },
+        {
+          title: "تقویت آموزشی",
+          desc: "برنامه آموزشی هدفمند و کلاس‌های مکمل",
+          icon: "bi-book"
+        },
+        {
+          title: "فعالیت و مسابقات",
+          desc: "حضور در جشنواره‌ها، مسابقات علمی و فرهنگی",
+          icon: "bi-trophy"
+        },
+        {
+          title: "هدایت تحصیلی",
+          desc: "مشاوره انتخاب رشته و برنامه آینده",
+          icon: "bi-compass"
+        },
+        {
+          title: "موفقیت",
+          desc: "ورود به مدارس برتر و کسب رتبه‌های علمی",
+          icon: "bi-star"
+        }
+      ],
       schoolInfoData: {
         ...defaultSchoolInfoData
       },
       featured: null,
+      images: null,
       news: [],
       pageError: null,
       loading: true,
@@ -249,6 +413,21 @@ export default {
           { key: 'administrationType', label: 'نوع اداره' },
           { key: 'studentCount', label: 'تعداد دانش آموز' },
           { key: 'accountTitle', label: 'شماره حساب' }
+        ],
+        publicData: [
+          { key: 'administrationType', label: 'نوع اداره' },
+          { key: 'schoolId', label: 'کد مدرسه' },
+          { key: 'operationYear', label: 'سال بهره‌برداری' },
+          { key: 'physicalClassCount', label: 'تعداد کلاس فیزیکی' },
+          { key: 'phone', label: 'تلفن' },
+          { key: 'floorCount', label: 'تعداد طبقات' },
+        ],
+        publicData1: [
+          { key: 'educationDistrict', label: 'منطقه آموزشی' },
+          { key: 'province', label: 'استان' },
+          { key: 'city', label: 'شهر' },
+          { key: 'postalCode', label: 'کدپستی' },
+          { key: 'address', label: 'آدرس' },
         ],
         physicalEquipment: [
           { key: 'coolingSystem', label: 'سیستم سرمایشی' },
@@ -315,16 +494,20 @@ export default {
   },
 
   created() {
-    if(this.$route.params.schoolId)
-    this.schoolInfoData.schoolId = this.$route.params.schoolId;
+    if (this.$route.params.schoolId)
+      this.schoolInfoData.schoolId = this.$route.params.schoolId;
     if (!this.schoolInfoData?.schoolId) {
       this.pageError = "کد مدرسه مشخص نشده است";
       return;
     }
     this.loadData();
   },
+
   mounted() {
-  }, computed: {
+    this.setupScrollObserver();
+  },
+
+  computed: {
     mapEmbedUrl() {
       return `https://maps.google.com/maps?q=${this.mapLat},${this.mapLng}&z=15&output=embed`;
     },
@@ -339,12 +522,28 @@ export default {
       }, {});
     }
   },
+
   methods: {
+    setupScrollObserver() {
+      this.$nextTick(() => {
+        const boxes = document.querySelectorAll('.reveal-box');
+        const observer = new IntersectionObserver((entries) => {
+          entries.forEach((entry, index) => {
+            if (entry.isIntersecting) {
+              setTimeout(() => {
+                entry.target.classList.add('show-box');
+              }, index * 150); // کاهش تاخیر برای موبایل
+              observer.unobserve(entry.target);
+            }
+          });
+        }, { threshold: 0.15 }); // کاهش آستانه برای موبایل
+
+        boxes.forEach(box => observer.observe(box));
+      });
+    },
+
     initStatsObserver() {
-
       const section = this.$refs.statsSection;
-
-      // اگر وجود ندارد (مثلا صفحه خطا نمایش داده شده)
       if (!section) return;
 
       const observer = new IntersectionObserver(entries => {
@@ -354,17 +553,14 @@ export default {
             this.startCounters();
           }
         });
-      }, { threshold: 0.4 });
+      }, { threshold: 0.2 }); // کاهش آستانه برای موبایل
 
       observer.observe(section);
     },
 
     startCounters() {
-
       const duration = 1800;
-
       Object.keys(this.statsTarget).forEach(key => {
-
         let start = 0;
         const end = this.statsTarget[key];
         const stepTime = Math.max(Math.floor(duration / end), 10);
@@ -372,23 +568,24 @@ export default {
         const timer = setInterval(() => {
           start += 1;
           this.$set(this.counters, key, start);
-
           if (start >= end) {
             clearInterval(timer);
           }
         }, stepTime);
-
       });
     },
-    scrollToSection() {
-      const el = document.getElementById("school-section");
+
+    scrollToSection(key) {
+      const el = document.getElementById(key);
       if (!el) return;
 
       window.scrollTo({
-        top: el.offsetTop - 20,
+        top: el.offsetTop - 60, // افزایش فاصله برای موبایل
         behavior: "smooth"
       });
-    }, openProfileModal(key) {
+    },
+
+    openProfileModal(key) {
       const selectedProfile = this.profileDetails[key];
       if (!selectedProfile) return;
       const profileItems = this.schoolInfoItems[key] || [];
@@ -399,45 +596,29 @@ export default {
       };
       this.showProfileModal = true;
     },
-    setupScrollObserver() {
-      const boxes = document.querySelectorAll('.reveal-box');
-      const observer = new IntersectionObserver((entries) => {
-        entries.forEach((entry, index) => {
-          if (entry.isIntersecting) {
-            setTimeout(() => {
-              entry.target.classList.add('show-box');
-            }, index * 250);
-            observer.unobserve(entry.target);
-          }
-        });
-      }, { threshold: 0.25 });
 
-      boxes.forEach(box => {
-        observer.observe(box);
-      });
-    },
     async loadData() {
-
       this.loading = true;
-
       try {
-
-        // اینجا بعدا API واقعی میاد
-        // اگر مدرسه پیدا نشد:
-        const schoolExists = true; // ← بعداً پاسخ API
+        const schoolExists = true;
 
         if (!schoolExists) {
           this.pageError = "مدرسه‌ای با این کد در سامانه ثبت نشده است";
           return;
         }
 
-        // ===== MOCK =====
         this.featured = {
           id: 1,
           title: "برگزاری جشن دهه فجر",
           summary: "مراسم با حضور دانش‌آموزان و اولیا برگزار شد.",
           image: "/assets/img/im4.png"
         };
+
+        this.images = [
+          "/assets/img/im1.png",
+          "/assets/img/im2.png",
+          "/assets/img/im3.png"
+        ];
 
         const storedSchoolInfo = localStorage.getItem(SCHOOL_INFO_STORAGE_KEY);
         if (storedSchoolInfo) {
@@ -461,161 +642,71 @@ export default {
         this.mapLng = Number(this.schoolInfoData.longitude) || this.mapLng;
 
         this.news = [
-          { id: 1, title: "مسابقات 1", summary: "دانش‌آموزان مقام دوم منطقه را کسب کردند", date: "1404/11/02", image: "/assets/img/im1.png" }, { id: 2, title: "مسابقات 2", summary: "دانش‌آموزان مقام دوم منطقه را کسب کردند", date: "1404/11/02", image: "/assets/img/im2.png" }, { id: 3, title: "مسابقات 3", summary: "دانش‌آموزان مقام دوم منطقه را کسب کردند", date: "1404/11/02", image: "/assets/img/im3.png" }
+          { id: 1, title: "مسابقات 1", summary: "دانش‌آموزان مقام دوم منطقه را کسب کردند", date: "1404/11/02", image: "/assets/img/im1.png" },
+          { id: 2, title: "مسابقات 2", summary: "دانش‌آموزان مقام دوم منطقه را کسب کردند", date: "1404/11/02", image: "/assets/img/im2.png" },
+          { id: 3, title: "مسابقات 3", summary: "دانش‌آموزان مقام دوم منطقه را کسب کردند", date: "1404/11/02", image: "/assets/img/im3.png" }
         ];
+
         document.title = this.schoolInfoData?.name + ' | سامانه مدارس';
 
       } catch (e) {
         this.pageError = "خطا در ارتباط با سرور";
-      }
-      finally {
+      } finally {
         this.loading = false;
-
-        // بعد از لود واقعی DOM
         this.$nextTick(() => {
           this.setupScrollObserver();
           this.initStatsObserver();
         });
       }
-
     }
-
   }
 }
 </script>
 
 <style scoped lang="scss">
+// متغیرهای ریسپانسیو
+$mobile-breakpoint: 768px;
+
 .school-page {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  overflow-x: hidden;
 }
 
+// ===== هدر =====
 .hero-school {
   position: relative;
   display: flex;
   align-items: center;
   background: linear-gradient(135deg, #eaf3ff, #ffffff);
-  padding: 10px 10px;
+  padding: 60px 15px 30px;
   border-radius: 0 0 18px 18px;
-  margin-bottom: 20px;
-  overflow: hidden;
-  width: 100%;
-  height: 100vh;
-  flex-shrink: 0;
+  min-height: 100vh;
+  height: auto;
+
+  @media (max-width: $mobile-breakpoint) {
+    padding: 80px 15px 40px;
+    min-height: auto;
+  }
 }
 
 .hero-content {
   width: 100%;
-  margin-top: -20vh;
-}
+  margin-top: 0;
 
-.main-content {
-  flex: 1;
-  overflow-y: auto;
-  padding: 0 40px 40px 40px;
-  max-height: calc(100vh - 400px);
-  /* تنظیم بر اساس ارتفاع هرو */
-}
-
-/* تنظیم برای موبایل */
-@media (max-width: 768px) {
-  .hero-school {
-    padding: 40px 20px;
-  }
-
-  .main-content {
-    padding: 0 20px 20px 20px;
-    max-height: calc(100vh - 500px);
+  @media (min-width: $mobile-breakpoint) {
+    margin-top: -20vh;
   }
 }
 
-/* تنظیم برای نمایشگرهای بزرگتر */
-@media (min-width: 1200px) {
-  .main-content {
-    max-height: calc(100vh - 450px);
-  }
-}
-
-.featured-wrapper {
-  display: flex;
-  gap: 20px;
-}
-
-.featured-img {
-  width: 50%;
-  object-fit: cover;
-  border-radius: 8px;
-  max-height: 300px;
-}
-
-.featured-content {
-  flex: 1;
-}
-
-.summary {
-  color: #555;
-}
-
-.news-card img {
-  height: 180px;
-  object-fit: cover;
-}
-
-@media (max-width: 768px) {
-  .featured-wrapper {
-    flex-direction: column;
-  }
-
-  .featured-img {
-    width: 100%;
-    max-height: 250px;
-  }
-}
-
-.top-info-row {
-  margin-top: 20px;
-}
-
-.rowbartop {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  background: #2671BF;
-  color: white;
-  padding: 18px 12px;
-  border-radius: 12px;
-  transition: 0.25s;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-}
-
-.rowbartop img {
-  width: 24px;
-  height: 24px;
-  background-color: #fff;
-  padding: 5px;
-  border-radius: 10px;
-}
-
-.rowbartop span {
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.top-info-row>div {
-  margin-bottom: 15px;
-}
-
-.rowbartop:hover {
-  transform: translateY(-4px);
-  background: #1f5da0;
-  box-shadow: 0 10px 18px rgba(0, 0, 0, 0.25);
-}
-
-/* انیمیشن‌های هرو */
 .hero-text {
   text-align: right;
+
+  @media (max-width: $mobile-breakpoint) {
+    text-align: center;
+    margin-bottom: 20px;
+  }
 }
 
 .hero-title {
@@ -626,6 +717,11 @@ export default {
   opacity: 0;
   transform: translateY(40px);
   animation: fadeUp 0.9s ease forwards;
+
+  @media (max-width: $mobile-breakpoint) {
+    font-size: 28px;
+    margin-bottom: 10px;
+  }
 }
 
 .hero-subtitle {
@@ -636,6 +732,11 @@ export default {
   transform: translateY(40px);
   animation: fadeUp 0.9s ease forwards;
   animation-delay: .3s;
+
+  @media (max-width: $mobile-breakpoint) {
+    font-size: 16px;
+    margin-bottom: 10px;
+  }
 }
 
 .hero-desc {
@@ -645,23 +746,512 @@ export default {
   transform: translateY(40px);
   animation: fadeUp 0.9s ease forwards;
   animation-delay: .6s;
+
+  @media (max-width: $mobile-breakpoint) {
+    font-size: 14px;
+  }
 }
 
 .hero-image {
   text-align: center;
+
+  .main-image {
+    width: 100%;
+    max-height: 380px;
+    object-fit: contain;
+    filter: drop-shadow(0 18px 30px rgba(0, 0, 0, 0.2));
+    opacity: 0;
+    transform: translateX(60px);
+    animation: fadeImage 1.2s ease forwards;
+    animation-delay: .5s;
+
+    @media (max-width: $mobile-breakpoint) {
+      max-height: 200px;
+    }
+  }
 }
 
-.main-image {
+// ===== کارت‌های بالای صفحه =====
+.rowbartop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #2671BF;
+  color: white;
+  padding: 12px 8px;
+  border-radius: 10px;
+  transition: 0.25s;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+
+  img {
+    width: 24px;
+    height: 24px;
+    background-color: #fff;
+    padding: 5px;
+    border-radius: 10px;
+  }
+
+  @media (max-width: $mobile-breakpoint) {
+    padding: 10px 6px;
+
+    img {
+      width: 20px;
+      height: 20px;
+      padding: 3px;
+      background: #fff;
+    }
+
+    span {
+      font-size: 13px;
+    }
+  }
+}
+
+// ===== بخش‌های اصلی =====
+.section-header {
+  margin-bottom: 20px;
+  text-align: center;
+
+  @media (max-width: $mobile-breakpoint) {
+    margin-bottom: 15px;
+  }
+}
+
+.section-title {
+  color: #FE8660;
+  font-size: 28px;
+  font-weight: 700;
+  margin-bottom: 10px;
+  display: inline-block;
+  position: relative;
+
+  @media (max-width: $mobile-breakpoint) {
+    font-size: 22px;
+    margin-bottom: 8px;
+  }
+}
+
+.title-underline {
+  width: 60px;
+  height: 3px;
+  background: linear-gradient(90deg, #FE8660, #FFB347);
+  margin: 0 auto;
+  border-radius: 2px;
+  position: relative;
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #FE8660;
+    top: -1px;
+
+    @media (max-width: $mobile-breakpoint) {
+      width: 4px;
+      height: 4px;
+    }
+  }
+}
+
+// ===== کارت‌های پروفایل =====
+.profile-card {
+  transition: all 0.3s ease;
+  height: 100%;
+  padding: 15% 10%;
+  cursor: pointer;
+
+  @media (max-width: $mobile-breakpoint) {
+    padding: 10%;
+  }
+
+  &:hover {
+    transform: translateY(-5px);
+
+    .icon-wrapper {
+      transform: scale(0.85);
+    }
+  }
+}
+
+.icon-wrapper {
+  transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+
+  img {
+    width: 100%;
+    margin: 0 auto;
+    transition: all 0.3s ease;
+
+  }
+}
+
+// ===== کارت‌های ویژگی‌ها =====
+.feature-icon {
+  font-size: 32px;
+
+  @media (max-width: $mobile-breakpoint) {
+    font-size: 24px;
+  }
+}
+
+.b-card {
+  @media (max-width: $mobile-breakpoint) {
+    padding: 10px;
+
+    p {
+      font-size: 13px;
+      margin-bottom: 5px;
+    }
+  }
+}
+
+// ===== لیست جزئیات =====
+.profile-detail-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+  &.mobile-list {
+    @media (max-width: $mobile-breakpoint) {
+      display: block;
+
+      li {
+        flex-direction: row;
+        justify-content: space-between;
+        padding: 5px 0;
+      }
+    }
+  }
+
+  li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px dashed #d7dce2;
+
+    @media (max-width: $mobile-breakpoint) {
+      padding: 6px 0;
+      gap: 8px;
+    }
+  }
+}
+
+.detail-label {
+  font-weight: 600;
+  color: #2e3d4f;
+  font-size: 14px;
+
+  @media (max-width: $mobile-breakpoint) {
+    font-size: 12px;
+  }
+}
+
+.detail-value {
+  color: #2671BF;
+  font-weight: 500;
+  text-align: left;
+  direction: rtl;
+  word-break: break-word;
+  max-width: 58%;
+  font-size: 14px;
+
+  @media (max-width: $mobile-breakpoint) {
+    font-size: 12px;
+    max-width: 55%;
+  }
+}
+
+// ===== کارت‌های نقشه =====
+.cardmap {
+  background-color: #EAEFEC;
+  margin-bottom: 10px;
+  border-radius: 10px;
+
+  @media (max-width: $mobile-breakpoint) {
+    margin: 0 0 10px 0;
+
+    .small {
+      font-size: 12px;
+    }
+  }
+}
+
+// ===== بخش خبر ویژه =====
+.featured-news {
+  background: linear-gradient(90deg, #00C2E1, #0171F1);
+  border-radius: 15px;
+  padding: 15px;
+  color: #fff;
+.featured-img {
   width: 100%;
-  max-height: 380px;
-  object-fit: contain;
-  filter: drop-shadow(0 18px 30px rgba(0, 0, 0, 0.2));
-  opacity: 0;
-  transform: translateX(60px);
-  animation: fadeImage 1.2s ease forwards;
-  animation-delay: .5s;
+      max-height: 250px;
+    }
+  @media (max-width: $mobile-breakpoint) {
+    padding: 12px;
+
+    .featured-img {
+      width: 70%;
+      max-height: 150px;
+    }
+  }
 }
 
+// ===== تایملاین =====
+.timeline {
+  position: relative;
+  max-width: 900px;
+  margin: 0 auto;
+
+  &::before {
+    content: "";
+    position: absolute;
+    right: 50%;
+    top: 0;
+    width: 3px;
+    height: 100%;
+    background: #e0e6ed;
+    transform: translateX(50%);
+
+    @media (max-width: $mobile-breakpoint) {
+      right: 15px;
+      width: 2px;
+    }
+  }
+}
+
+.timeline-item {
+  display: flex;
+  align-items: center;
+  margin-bottom: 15px;
+  position: relative;
+
+  &:nth-child(odd) {
+    flex-direction: row-reverse;
+
+    @media (max-width: $mobile-breakpoint) {
+      flex-direction: row;
+    }
+  }
+
+  @media (max-width: $mobile-breakpoint) {
+    margin-bottom: 20px;
+  }
+}
+
+.timeline-dot {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: #2e7d32;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  font-size: 18px;
+  z-index: 2;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, .15);
+
+  @media (max-width: $mobile-breakpoint) {
+    width: 40px;
+    height: 40px;
+    font-size: 16px;
+    margin-left: 10px;
+    flex-shrink: 0;
+  }
+}
+
+.timeline-card {
+  width: 42%;
+  background: #fff;
+  padding: 12px 15px;
+  border-radius: 12px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, .08);
+  margin: 0 15px;
+  transition: .3s;
+
+  @media (max-width: $mobile-breakpoint) {
+    width: calc(100% - 60px);
+    margin: 0;
+    padding: 10px 12px;
+  }
+
+  &:hover {
+    transform: translateY(-3px);
+  }
+
+  h3 {
+    font-size: 16px;
+    margin: 0 5px 0 0;
+    color: #1f2d3d;
+    display: inline;
+
+    @media (max-width: $mobile-breakpoint) {
+      font-size: 14px;
+    }
+  }
+
+  p {
+    color: #6b7b8c;
+    line-height: 1.6;
+    font-size: 13px;
+    display: inline;
+
+    @media (max-width: $mobile-breakpoint) {
+      font-size: 12px;
+    }
+  }
+}
+
+.icon {
+  font-size: 16px;
+  display: inline;
+  color: #2e7d32;
+  margin-left: 5px;
+
+  i {
+    font-size: 16px;
+  }
+}
+
+// ===== آمار =====
+.school-stats {
+  background: linear-gradient(90deg, #00C2E1, #0171F1);
+  color: white;
+  padding: 15px 0;
+  margin-top: 30px;
+
+  @media (max-width: $mobile-breakpoint) {
+    padding: 10px 0;
+  }
+}
+
+.stat-item {
+  position: relative;
+  padding: 15px 5px;
+
+  @media (max-width: $mobile-breakpoint) {
+    padding: 10px 5px;
+  }
+
+  &:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    top: 20%;
+    left: 0;
+    width: 1px;
+    height: 60%;
+    background: rgba(255, 255, 255, .35);
+
+    @media (max-width: $mobile-breakpoint) {
+      display: none;
+    }
+  }
+}
+
+.stat-icon {
+  width: 45px;
+  margin-bottom: 10px;
+  opacity: .95;
+
+  @media (max-width: $mobile-breakpoint) {
+    width: 35px;
+  }
+}
+
+.stat-number {
+  font-size: 28px;
+  font-weight: 800;
+  margin-bottom: 4px;
+
+  @media (max-width: $mobile-breakpoint) {
+    font-size: 22px;
+  }
+}
+
+.stat-title {
+  font-size: 14px;
+  opacity: .95;
+
+  @media (max-width: $mobile-breakpoint) {
+    font-size: 12px;
+  }
+}
+
+// ===== اسکرول ایندیکیتور =====
+.scroll-indicator {
+  position: relative;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  z-index: 5;
+  margin-top: 20px;
+  padding-bottom: 15px;
+
+  @media (max-width: $mobile-breakpoint) {
+    margin-top: 30px;display:none;
+
+    &.d-none {
+      display: flex !important; // نمایش در موبایل حتی اگر d-none داشته باشد
+    }
+  }
+}
+
+.mouse {
+  width: 24px;
+  height: 40px;
+  border: 2px solid #2671BF;
+  border-radius: 16px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 5px;
+
+  @media (max-width: $mobile-breakpoint) {
+    width: 22px;
+    height: 36px;
+  }
+}
+
+.wheel {
+  width: 3px;
+  height: 7px;
+  background: #2671BF;
+  border-radius: 2px;
+  animation: wheelMove 1.6s infinite;
+}
+
+.arrow {
+  margin-top: 6px;
+  width: 12px;
+  height: 12px;
+  border-right: 2.5px solid #2671BF;
+  border-bottom: 2.5px solid #2671BF;
+  transform: rotate(45deg);
+  animation: arrowBounce 1.6s infinite;
+
+  &.up-arrow {
+    transform: rotate(225deg) !important;
+  }
+
+  @media (max-width: $mobile-breakpoint) {
+    width: 10px;
+    height: 10px;
+    border-width: 2px;
+  }
+}
+// ===== انیمیشن‌ها =====
 @keyframes fadeUp {
   to {
     opacity: 1;
@@ -676,358 +1266,6 @@ export default {
   }
 }
 
-@media (max-width: 768px) {
-  .hero-text {
-    text-align: center;
-    margin-bottom: 25px;
-  }
-
-  .hero-title {
-    font-size: 30px;
-  }
-
-  .hero-subtitle {
-    font-size: 18px;
-  }
-}
-
-.reveal-box {
-  opacity: 0;
-  text-align: center;
-  transform: translateY(60px) scale(.9);
-}
-
-.reveal-box p {
-  text-align: center;
-  background-color: #1f3c88;
-  padding: 5px;
-  border-radius: 10px;
-  color: #fff;
-}
-
-.show-box {
-  animation: schoolBox 0.8s cubic-bezier(.18, .89, .32, 1.28) forwards;
-}
-
-@keyframes schoolBox {
-  0% {
-    opacity: 0;
-    transform: translateY(60px) scale(.85);
-  }
-
-  60% {
-    opacity: 1;
-    transform: translateY(-8px) scale(1.05);
-  }
-
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-.rowbartop {
-  cursor: pointer;
-  position: relative;
-  overflow: hidden;
-}
-
-.rowbartop::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -120%;
-  width: 120%;
-  height: 100%;
-  background: linear-gradient(120deg, transparent, rgba(255, 255, 255, .35), transparent);
-  transition: .6s;
-}
-
-.rowbartop:hover::after {
-  left: 120%;
-}
-
-/* رفع مشکل لینک‌های to */
-a {
-  text-decoration: none;
-}
-
-/* استایل بخش پروفایل مدرسه */
-.section-header {
-  margin-bottom: 30px;
-  text-align: center;
-}
-
-.section-title {
-  color: #FE8660;
-  font-size: 28px;
-  font-weight: 700;
-  margin-bottom: 15px;
-  display: inline-block;
-  position: relative;
-}
-
-.title-underline {
-  width: 80px;
-  height: 4px;
-  background: linear-gradient(90deg, #FE8660, #FFB347);
-  margin: 0 auto;
-  border-radius: 2px;
-  position: relative;
-
-  &::before,
-  &::after {
-    content: '';
-    position: absolute;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: #FE8660;
-    top: -1px;
-  }
-
-  &::before {
-    right: -10px;
-  }
-
-  &::after {
-    left: -10px;
-  }
-}
-
-.profile-card {
-  transition: all 0.3s ease;
-  height: 100%;
-  padding: 10%;
-  cursor: pointer;
-
-  &:hover {
-    transform: translateY(-8px);
-    border-color: rgba(254, 134, 96, 0.3);
-
-    p {
-      color: #FE8660;
-      z-index: 2;
-    }
-
-    .icon-wrapper {
-      transform: scale(0.8) rotate(1deg);
-    }
-
-
-  }
-}
-
-.icon-wrapper {
-  transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-
-  img {
-    width: 100%;
-    transition: all 0.3s ease;
-  }
-}
-
-
-.card-hover-effect {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 4px;
-  background: linear-gradient(90deg, #FE8660, #FFB347);
-  transform: scaleX(0);
-  transition: transform 0.3s ease;
-  transform-origin: right;
-}
-
-.profile-card:hover .card-hover-effect {
-  transform: scaleX(1);
-  transform-origin: left;
-}
-
-.profile-detail-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  overflow-y: auto;
-  padding-left: 2px;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px 16px;
-}
-
-.profile-detail-list li {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 0;
-  border-bottom: 1px dashed #d7dce2;
-  align-items: flex-start;
-  gap: 16px;
-  padding: 12px 0;
-  border-bottom: 1px dashed #d7dce2;
-}
-
-.profile-modal-desc {
-  color: #5d6a79;
-  margin-bottom: 12px;
-}
-
-.detail-label {
-  font-weight: 600;
-  color: #2e3d4f;
-}
-
-.detail-value {
-  color: #2671BF;
-  font-weight: 500;
-   text-align: left;
-  direction: rtl;
-  word-break: break-word;
-  max-width: 58%;
-}
-
-
-:deep(.school-profile-modal .modal-title) {
-  font-size: 1.1rem;
-  font-weight: 700;
-}
-
-:deep(.school-profile-modal-body) {
-  padding: 1rem 1.25rem;
-}
-
-/* تنظیمات ریسپانسیو */
-@media (max-width: 768px) {
-  .section-title {
-    font-size: 24px;
-  }
-
-:deep(.school-profile-modal .modal-dialog) {
-    max-width: calc(100vw - 1rem);
-    margin: 0.5rem auto;
-  }
-
-  :deep(.school-profile-modal-body) {
-    padding: 0.75rem;
-  }
-
-  .profile-modal-desc {
-    font-size: 14px;
-  }
-
-  .profile-detail-list {
-    max-height: 62vh;
-  }
-
-  .profile-detail-list li {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 6px;
-  }
-
-  .detail-label,
-  .detail-value {
-    width: 100%;
-    max-width: 100%;
-    text-align: right;
-  }
-  .icon-wrapper {
-    width: 70px;
-    height: 70px;
-
-    img {
-      width: 35px;
-      height: 35px;
-    }
-  }
-
-  .profile-card p {
-    font-size: 14px;
-  }
-}
-
-/* انیمیشن مخصوص کارت‌ها */
-.reveal-box {
-  opacity: 0;
-  transform: translateY(30px);
-}
-
-.show-box {
-  animation: slideUpFade 0.6s ease forwards;
-}
-
-@keyframes slideUpFade {
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* اضافه کردن تاخیر برای هر کارت */
-.col-md-3:nth-child(2) .profile-card {
-  animation-delay: 0.1s;
-}
-
-.col-md-3:nth-child(3) .profile-card {
-  animation-delay: 0.2s;
-}
-
-.col-md-3:nth-child(4) .profile-card {
-  animation-delay: 0.3s;
-}
-
-.col-md-3:nth-child(5) .profile-card {
-  animation-delay: 0.4s;
-}
-
-/* محل فلش */
-.scroll-indicator {
-  position: absolute;
-  bottom: 100px;
-  left: 50%;
-  transform: translateX(-50%);
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  z-index: 5;
-}
-
-/* شکل موس */
-.mouse {
-  width: 28px;
-  height: 46px;
-  border: 2px solid #2671BF;
-  border-radius: 18px;
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  padding-top: 6px;
-}
-
-/* چرخ موس */
-.wheel {
-  width: 4px;
-  height: 8px;
-  background: #2671BF;
-  border-radius: 3px;
-  animation: wheelMove 1.6s infinite;
-}
-
-/* فلش */
-.arrow {
-  margin-top: 8px;
-  width: 14px;
-  height: 14px;
-  border-right: 3px solid #2671BF;
-  border-bottom: 3px solid #2671BF;
-  transform: rotate(45deg);
-  animation: arrowBounce 1.6s infinite;
-}
-
-/* حرکت چرخ موس */
 @keyframes wheelMove {
   0% {
     opacity: 0;
@@ -1039,7 +1277,7 @@ a {
   }
 
   80% {
-    transform: translateY(12px);
+    transform: translateY(10px);
     opacity: 0;
   }
 
@@ -1048,7 +1286,6 @@ a {
   }
 }
 
-/* حرکت فلش */
 @keyframes arrowBounce {
 
   0%,
@@ -1057,129 +1294,101 @@ a {
   }
 
   50% {
-    transform: rotate(45deg) translateY(6px);
+    transform: rotate(45deg) translateY(4px);
   }
 }
 
-/* ===== نوار آمار ===== */
-.school-stats {
-  background: #2f6fb0;
-  color: white;
-  padding: 55px 0;
-  margin-top: 60px;
-}
-
-.stats-row {
-  text-align: center;
-}
-
-.stat-item {
-  position: relative;
-  padding: 20px 10px;
-}
-
-/* خط جداکننده عمودی */
-.stat-item:not(:last-child)::after {
-  content: '';
-  position: absolute;
-  top: 20%;
-  left: 0;
-  width: 1px;
-  height: 60%;
-  background: rgba(255, 255, 255, .35);
-}
-
-.stat-icon {
-  width: 58px;
-  margin-bottom: 15px;
-  opacity: .95;
-}
-
-.stat-number {
-  font-size: 34px;
-  font-weight: 800;
-  margin-bottom: 6px;
-}
-
-.stat-title {
-  font-size: 15px;
-  opacity: .95;
-}
-
-/* موبایل */
-@media (max-width:768px) {
-
-  .stat-item:not(:last-child)::after {
-    display: none;
+@keyframes schoolBox {
+  0% {
+    opacity: 0;
+    transform: translateY(40px) scale(.9);
   }
 
-  .stat-number {
-    font-size: 26px;
+  60% {
+    opacity: 1;
+    transform: translateY(-5px) scale(1.02);
   }
 
-  .stat-icon {
-    width: 46px;
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 
+// ===== کلاس‌های کمکی =====
+.reveal-box {
+  opacity: 0;
+  transform: translateY(40px) scale(.95);
+
+  &.show-box {
+    animation: schoolBox 0.6s cubic-bezier(.18, .89, .32, 1.28) forwards;
+  }
+}
+
+// ===== خطا =====
 .school-error {
-  height: 100vh;
+  min-height: 100vh;
   display: flex;
   justify-content: center;
   align-items: center;
   background: #f4f7fb;
+  padding: 20px;
 }
 
 .error-box {
   background: white;
-  padding: 45px 55px;
+  padding: 30px 20px;
   border-radius: 18px;
   text-align: center;
   box-shadow: 0 10px 35px rgba(0, 0, 0, .12);
+
+  @media (max-width: $mobile-breakpoint) {
+    padding: 25px 15px;
+    width: 100%;
+  }
 }
 
 .error-img {
-  width: 120px;
-  margin-bottom: 20px;
-  opacity: .9;
-}
+  width: 100px;
+  margin-bottom: 15px;
 
-.error-box h3 {
-  color: #d9534f;
-  margin-bottom: 10px;
-}
-
-.error-box p {
-  color: #555;
-  margin-bottom: 20px;
-}
-
-.rotating-logo {
-  width: 100%;
-  max-height: 120px;
-  object-fit: contain;
-  transform: translateX(60px);
-  animation:
-    fadeImage 1.2s ease forwards,
-    spin 16s linear infinite;
-  transform-origin: center center;
-
-  &:hover {
-    animation:
-      fadeImage 1.2s ease forwards,
-      spin 8s linear infinite;
-    /* دوبرابر سریع‌تر در هاور */
-    filter: drop-shadow(0 25px 40px rgba(254, 134, 96, 0.4));
+  @media (max-width: $mobile-breakpoint) {
+    width: 80px;
   }
 }
 
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
+// ===== مودال =====
+:deep(.school-profile-modal) {
+  .modal-dialog {
+    @media (max-width: $mobile-breakpoint) {
+      margin: 10px;
+      max-width: calc(100vw - 20px);
+    }
   }
 
-  to {
-    transform: rotate(360deg);
+  .modal-body {
+    @media (max-width: $mobile-breakpoint) {
+      padding: 15px;
+      max-height: 70vh;
+      overflow-y: auto;
+    }
   }
+}
+
+// ===== راست‌چین کردن تلفن =====
+[dir="ltr"] {
+  direction: ltr;
+  display: inline-block;
+}
+</style>
+<style lang="scss">
+$mobile-breakpoint: 768px;
+.carousel-caption{
+@media (max-width: $mobile-breakpoint) {
+    position: relative !important;
+    right: 0 !important;
+    left: 0 !important;
+  }
+.carousel-item .img-fluid{display: none !important;}
 }
 </style>

@@ -64,7 +64,7 @@ export default {
 
 .school-tabbar .nav-link{
   font-weight:500;
-  padding:12px 18px;
+  padding:12px 9px;
   color:#555;
 }
 
