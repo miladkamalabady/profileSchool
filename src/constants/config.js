@@ -6,6 +6,7 @@ export const searchPath = `${adminRoot}/pages/miscellaneous/search`
 export const buyUrl = '#'
 
 export var apiUrlrtb = 'http://localhost/apiEntekhabat';
+export var apiHerasatUrl = 'http://localhost/apiherasat';
 
 async function doGetRequest() {
   let res = await axios.get('/../config.js');

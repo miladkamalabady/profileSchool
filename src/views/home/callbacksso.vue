@@ -45,16 +45,13 @@ export default {
       "currentUser",
       "processing",
       "loginError",
-      "LoginSSOInfo",
     ]),
   },
   methods: {
     ...mapActions([
       "LoginUserSSO",
-      "LoginSSO",
-      "signOut",
     ]),
-    ...mapMutations(["setpanelactiveparvande"]),
+    ...mapMutations([]),
   },
   async mounted() {
     const code = this.$route?.query?.code
@@ -70,10 +67,8 @@ export default {
   watch: {
     currentUser(val) {
       if (!val) return
-        this.$router.push({ name: 'home' })
-      if (this.$route?.query?.page) {
-        this.setpanelactiveparvande(this.$route.query.page)
-      }
+        this.$router.push({ name: 'accessRequestList' })
+
     },
     loginError(val) {
       if (val) {

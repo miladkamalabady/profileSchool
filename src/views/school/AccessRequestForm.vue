@@ -1,0 +1,635 @@
+<template>
+  <div class="access-form-wrapper" dir="rtl">
+    <div class="access-form-page">
+
+      <!-- ===== Header ===== -->
+      <div class="form-header">
+        <div class="header-right">مرکز حراست وزارت آموزش و پرورش</div>
+        <div class="header-left">فرم تعهد دسترسی به داریابی‌های اطلاعاتی (تجهیزات - سامانه)</div>
+      </div>
+
+      <!-- ===== پیش‌متن ===== -->
+      <div class="preamble-section">
+        <div class="basmala">بسمه تعالی</div>
+        <div class="motto">«امنیت یک فرایند است نه یک محصول»</div>
+        <p class="preamble-text">
+          با عنایت به اینکه کاربران مهم‌ترین عامل برقراری امنیت و یا بالعکس (عدم امنیت) در شبکه و سیستم‌های اطلاعاتی می‌باشند،
+          لذا از شما انتظار می‌رود در راستای اهداف سازمانی خود و در جهت حفظ سرمایه‌های سازمانی کوشا باشید. شایان ذکر است
+          امکانات و داریابی‌های اطلاعاتی تحویلی به شما، جزو اموال دولتی می‌باشد و هرگونه استفاده و بهره‌برداری شخصی از آن ممنوع
+          و مسئولیت هرگونه سوءاستفاده، سهل‌انگاری و یا قصور در نگهداری از آن، که باعث وارد آمدن خسارت به دستگاه شود،
+          متوجه شخص شما می‌باشد.
+        </p>
+      </div>
+
+      <!-- ===== ردیف ۱: شماره، موضوع، طبقه‌بندی ===== -->
+      <div class="form-row-border">
+        <div class="form-cell cell-sm">
+          <span class="cell-label">شماره فرم:</span>
+          <span class="form-number">{{ form.letterNumber }}</span>
+        </div>
+        <div class="form-cell border-start">
+          <span class="cell-label">موضوع فرم:</span>
+          <label class="radio-label">
+            <input type="radio" v-model="form.subject" value="hardware" /> تجهیزات سخت‌افزاری
+          </label>
+          <label class="radio-label">
+            <input type="radio" v-model="form.subject" value="software" /> سامانه نرم‌افزاری
+          </label>
+        </div>
+        <div class="form-cell border-start">
+          <span class="cell-label">سطح طبقه‌بندی:</span>
+          <label class="radio-label">
+            <input type="radio" v-model="form.classificationLevel" value="confidential" /> محرمانه
+          </label>
+          <label class="radio-label">
+            <input type="radio" v-model="form.classificationLevel" value="topSecret" /> خیلی‌محرمانه
+          </label>
+        </div>
+      </div>
+
+      <!-- ===== ردیف ۲: حوزه، سطح دسترسی ===== -->
+      <div class="form-row-border">
+        <div class="form-cell border-start">
+          <span class="cell-label">حوزه دسترسی:</span>
+          <label class="radio-label"><input type="radio" v-model="form.accessZone" value="region" /> منطقه</label>
+          <label class="radio-label"><input type="radio" v-model="form.accessZone" value="province" /> استان</label>
+          <label class="radio-label"><input type="radio" v-model="form.accessZone" value="headquarter" /> ستاد</label>
+        </div>
+        <div class="form-cell border-start">
+          <span class="cell-label">سطح دسترسی:</span>
+          <label class="radio-label"><input type="radio" v-model="form.accessLevel" value="user" /> کاربر سیستم</label>
+          <label class="radio-label"><input type="radio" v-model="form.accessLevel" value="admin" /> مدیر سیستم</label>
+        </div>
+      </div>
+
+      <!-- ===== مشخصات درخواست‌کننده ===== -->
+      <div class="section-title">مشخصات درخواست‌کننده</div>
+      <div class="form-row-border requester-row">
+        <div class="form-field-group border-start">
+          <span class="field-label">نام و نام خانوادگی:</span>
+          <span class="field-value">{{ requester.fullName }}</span>
+        </div>
+        <div class="form-field-group border-start">
+          <span class="field-label">کد ملی:</span>
+          <span class="field-value">{{ requester.nationalCode }}</span>
+        </div>
+        <div class="form-field-group border-start">
+          <span class="field-label">کدپرسنلی:</span>
+          <span class="field-value">{{ requester.personnelCode }}</span>
+        </div>
+        <div class="form-field-group">
+          <span class="field-label">شماره همراه:</span>
+          <span class="field-value">{{ requester.mobile }}</span>
+        </div>
+      </div>
+      <div class="form-row-border requester-row">
+        <div class="form-field-group border-start">
+          <span class="field-label">پست سازمانی:</span>
+          <span class="field-value">{{ requester.position }}</span>
+        </div>
+        <div class="form-field-group border-start">
+          <span class="field-label">استان:</span>
+          <span class="field-value">{{ requester.province }}</span>
+        </div>
+        <div class="form-field-group">
+          <span class="field-label">منطقه:</span>
+          <span class="field-value">{{ requester.region }}</span>
+        </div>
+      </div>
+
+      <!-- ===== موارد مجاز ایجاد دسترسی ===== -->
+      <div class="section-title">موارد مجاز ایجاد دسترسی</div>
+      <div class="auth-cases-note">
+        (دسترسی مجاز جهت ایجاد دسترسی با نقش مشخص شده توسط مقام مافوق در متن نامه ایجاد می‌گردد.)
+      </div>
+
+      <!-- سامانه -->
+      <div class="form-row-border system-fields-row">
+        <div class="form-field-group border-start">
+          <label class="field-label">عنوان سامانه:</label>
+          <div class="select-wrap">
+            <select
+              class="field-select"
+              v-model="form.systemCode"
+              :disabled="loadingSystems"
+              @change="onSystemChange"
+            >
+              <option value="">{{ loadingSystems ? 'در حال بارگذاری...' : 'انتخاب کنید' }}</option>
+              <option v-for="sys in systems" :key="sys.code" :value="sys.code">
+                {{ sys.name }}
+              </option>
+            </select>
+          </div>
+        </div>
+        <div class="form-field-group">
+          <label class="field-label">نقش دسترسی:</label>
+          <div class="select-wrap">
+            <select
+              class="field-select"
+              v-model="form.accessRole"
+              :disabled="!form.systemCode || loadingRoles"
+            >
+              <option value="">
+                {{ !form.systemCode ? 'ابتدا سامانه را انتخاب کنید' : loadingRoles ? 'در حال بارگذاری...' : 'انتخاب کنید' }}
+              </option>
+              <option v-for="role in roles" :key="role" :value="role">{{ role }}</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- درگاه و نام کاربری -->
+      <div class="form-row-border system-fields-row">
+        <div class="form-field-group border-start">
+          <label class="field-label">درگاه ورود:</label>
+          <input type="text" class="field-input" v-model="form.entryGateway" placeholder="آدرس درگاه ورود" />
+        </div>
+        <div class="form-field-group">
+          <label class="field-label">نام کاربری:</label>
+          <input type="text" class="field-input" v-model="form.username" placeholder="نام کاربری" />
+        </div>
+      </div>
+
+      <!-- ===== مستندات پیوست ===== -->
+      <div class="section-title">مستندات پیوست درخواست</div>
+      <div class="form-row-border attachment-row">
+        <div class="form-field-group border-start">
+          <span class="field-label">شماره نامه:</span>
+          <span class="field-value">{{ form.letterNumber }}</span>
+        </div>
+        <div class="form-field-group">
+          <span class="field-label">تاریخ نامه:</span>
+          <span class="field-value">{{ form.letterDate }}</span>
+        </div>
+      </div>
+
+      <!-- ===== متن تعهد ===== -->
+      <div class="commitment-section">
+        <p class="commitment-text">
+          جزئیات سطح دسترسی: در صورت نیاز، مشخصات تجهیزات یا سامانه نرم‌افزاری جهت ایجاد دسترسی، می‌بایست بصورت مشروح در شرح ذیل
+          به امضا رسیده باشد. همچنین با انتصاب افراد در مشاغل حساس می‌بایست از اخذ نظر حراست صورت پذیرد. لذا ارائه هرگونه
+          دسترسی بدون تایید صلاحیت حراستی فاقد وجاهت قانونی بوده و ارائه دهنده دسترسی متخلف محسوب شده و برابر قانون
+          با وی رفتار خواهد شد. همچنین ارائه دسترسی به داریابی‌های اطلاعاتی و تجهیزات به نیروهای اداری و یا افراد شرکت‌ها
+          به هر دلیلی و به هر نحوی، حتی بصورت موقت در جهت انجام تعمیر، پیرایش، بهروزرسانی و دیگر موارد می‌بایست حتما
+          با هماهنگی، استعلام و دریافت مجوز کتبی از حراست صورت پذیرد.
+        </p>
+      </div>
+
+      <!-- ===== مدیر بالادستی ===== -->
+      <div class="section-title">مدیر بالادستی</div>
+      <div class="form-row-border">
+        <div class="form-field-group border-start">
+          <span class="field-label">نام مدیر:</span>
+          <span class="field-value text-muted" v-if="loadingManager">در حال دریافت...</span>
+          <span class="field-value" v-else>{{ managerFullName || '—' }}</span>
+        </div>
+        <div class="form-field-group">
+          <span class="field-label">پست سازمانی:</span>
+          <span class="field-value">{{ managerPosition || '—' }}</span>
+        </div>
+      </div>
+
+      <!-- ===== پاورقی ===== -->
+      <div class="footer-notes">
+        <p>- به منظور ایجاد دسترسی برای بالاترین مقام واحد سازمانی، امضای بالاترین مقام حراست در بخش تأیید کننده لازم می‌باشد.</p>
+        <p>- به منظور ایجاد دسترسی برای مسئول حراست، امضای بالاترین مقام مجاز حراست در بخش تأیید کننده لازم می‌باشد.</p>
+        <p>- به منظور ایجاد دسترسی برای دیگر کاربران، امضای مسئول حراست در بخش تأیید کننده کافی می‌باشد.</p>
+        <p class="footer-end">«این فرم در دو نسخه با امضاء زنده تهیه و یک نسخه در فناوری و یک نسخه در حراست نگهداری شود.»</p>
+      </div>
+
+      <!-- ===== دکمه‌ها ===== -->
+      <div class="submit-section">
+        <button class="back-btn" @click="$router.push({ name: 'accessRequestList' })">
+          بازگشت
+        </button>
+        <button
+          class="submit-btn"
+          @click="submitForm"
+          :disabled="submitting || !isFormValid"
+        >
+          <span v-if="submitting">در حال ارسال...</span>
+          <span v-else>ثبت درخواست</span>
+        </button>
+      </div>
+
+      <div v-if="resultMessage" :class="['result-msg', resultSuccess ? 'success' : 'error']">
+        {{ resultMessage }}
+      </div>
+
+    </div>
+  </div>
+</template>
+
+<script>
+import { mapGetters } from 'vuex'
+import axios from 'axios'
+import { apiHerasatUrl } from '@/constants/config'
+
+function todayJalali() {
+  const now = new Date()
+  const g2j = (gy, gm, gd) => {
+    const g_d_no = [31,28+((gy%4===0&&gy%100!==0)||gy%400===0?1:0),31,30,31,30,31,31,30,31,30,31]
+    let gy2=gy-1600, gm2=gm-1, gd2=gd-1
+    let g_day_no=365*gy2+(~~((gy2+3)/4))-(~~((gy2+99)/100))+(~~((gy2+399)/400))
+    for(let i=0;i<gm2;i++) g_day_no+=g_d_no[i]
+    g_day_no+=gd2
+    let j_day_no=g_day_no-79
+    let j_np=~~(j_day_no/12053); j_day_no%=12053
+    let jy=979+33*j_np+4*~~(j_day_no/1461)
+    j_day_no%=1461
+    if(j_day_no>=366){jy+=~~((j_day_no-1)/365);j_day_no=(j_day_no-1)%365}
+    let ji; const j_d_no=[31,31,31,31,31,31,30,30,30,30,30,29]
+    for(ji=0;ji<11&&j_day_no>=j_d_no[ji];ji++) j_day_no-=j_d_no[ji]
+    return [jy, ji+1, j_day_no+1]
+  }
+  const [y,m,d] = g2j(now.getFullYear(), now.getMonth()+1, now.getDate())
+  return `${y}/${String(m).padStart(2,'0')}/${String(d).padStart(2,'0')}`
+}
+
+function generateLetterNumber() {
+  const now = new Date()
+  const seq = String(now.getMonth()+1).padStart(2,'0') + String(now.getDate()).padStart(2,'0') +
+              String(now.getHours()).padStart(2,'0')   + String(now.getMinutes()).padStart(2,'0')
+  return `${now.getFullYear().toString().slice(2)}/${seq}`
+}
+
+export default {
+  name: 'AccessRequestForm',
+  data() {
+    return {
+      form: {
+        subject: '',
+        classificationLevel: '',
+        accessZone: '',
+        accessLevel: '',
+        systemCode: '',
+        systemTitle: '',
+        accessRole: '',
+        entryGateway: 'my.medu.ir',
+        username: '',
+        letterNumber: '',
+        letterDate: '',
+      },
+      systems: [],
+      roles: [],
+      loadingSystems: false,
+      loadingRoles: false,
+      managerFullName: '',
+      managernational_id: '',
+      managerPosition: '',
+      loadingManager: false,
+      submitting: false,
+      resultMessage: '',
+      resultSuccess: false,
+    }
+  },
+  computed: {
+    ...mapGetters(['currentUser']),
+    requester() {
+      const u = this.currentUser || {}
+      return {
+        fullName:      u.fullName      || u.full_name      || u.name   || '',
+        nationalCode:  u.nationalCode  || u.national_code  || u.national_id || '',
+        personnelCode: u.personnelCode || u.personnel_code              || '',
+        position:      u.position      || u.post                        || '',
+        province:      u.province      || u.ostan                       || '',
+        region:        u.region        || u.mantaghe                    || '',
+        mobile:        u.mobile        || u.Mobile                      || '',
+      }
+    },
+    isFormValid() {
+      return (
+        !!this.form.subject &&
+        !!this.form.classificationLevel &&
+        !!this.form.accessZone &&
+        !!this.form.accessLevel &&
+        !!this.form.systemCode &&
+        !!this.form.accessRole
+      )
+    },
+  },
+  async mounted() {
+    this.form.letterDate   = todayJalali()
+    this.form.letterNumber = generateLetterNumber()
+    this.loadSystems()
+  },
+  watch: {
+    // به محض اینکه currentUser از store لود شد، مشخصات و مدیر را دریافت کن
+    currentUser: {
+      immediate: true,
+      handler(val) {
+        if (val && !this.managerFullName) {
+          this.loadManager()
+        }
+      }
+    }
+  },
+  methods: {
+    async loadSystems() {
+      this.loadingSystems = true
+      try {
+        const res = await axios.get(`${apiHerasatUrl}/System/GetList`)
+        if (res.data?.status) this.systems = res.data.data
+      } catch {
+        this.systems = []
+      } finally {
+        this.loadingSystems = false
+      }
+    },
+
+    async onSystemChange() {
+      const selected = this.systems.find(s => s.code === this.form.systemCode)
+      this.form.systemTitle  = selected?.name || ''
+      // درگاه از سامانه، اگر نبود پیش‌فرض my.medu.ir
+      this.form.entryGateway = selected?.gateway || 'my.medu.ir'
+      this.form.accessRole   = ''
+      this.roles = []
+      if (!this.form.systemCode) return
+      this.loadingRoles = true
+      try {
+        const res = await axios.get(`${apiHerasatUrl}/System/GetRoles`, {
+          params: { system_code: this.form.systemCode }
+        })
+        if (res.data?.status) this.roles = res.data.data
+      } catch {
+        this.roles = []
+      } finally {
+        this.loadingRoles = false
+      }
+    },
+
+    async loadManager() {
+      const nc = this.requester.nationalCode
+      if (!nc) return
+      this.loadingManager = true
+      try {
+        const res = await axios.get(`${apiHerasatUrl}/User/GetManager`, {
+          params: { national_code: nc }
+        })
+        
+        if (res.data?.status && res.data.manager) {
+          this.managerFullName    = res.data.manager.full_name
+          this.managernational_id = res.data.manager.national_code
+          this.managerPosition    = res.data.manager.position
+        }
+      } catch {
+        // اگر API در دسترس نبود نمایش — می‌ماند
+      } finally {
+        this.loadingManager = false
+      }
+    },
+
+    async submitForm() {
+      if (!this.isFormValid) return
+      this.submitting = true
+      this.resultMessage = ''
+      try {
+        const res = await axios.post(`${apiHerasatUrl}/AccessRequest/Submit`, {
+          letter_number:            this.form.letterNumber,
+          letter_date:              this.form.letterDate,
+          subject:                  this.form.subject,
+          classification_level:     this.form.classificationLevel,
+          access_zone:              this.form.accessZone,
+          access_level:             this.form.accessLevel,
+          system_code:              this.form.systemCode,
+          system_title:             this.form.systemTitle,
+          access_role:              this.form.accessRole,
+          entry_gateway:            this.form.entryGateway,
+          username:                 this.form.username,
+          requester_national_code:  this.requester.nationalCode,
+          requester_full_name:      this.requester.fullName,
+          requester_personnel_code: this.requester.personnelCode,
+          requester_position:       this.requester.position,
+          requester_province:       this.requester.province,
+          requester_region:         this.requester.region,
+          requester_mobile:         this.requester.mobile,
+          manager_national_code:    this.managernational_id,
+          manager_full_name:        this.managerFullName,
+          manager_position:         this.managerPosition,
+        })
+        if (res.data?.status) {
+          this.resultSuccess = true
+          this.resultMessage = `درخواست با شماره ${res.data.letter_number} ثبت شد و به کارتابل مدیر بالادستی ارسال گردید.`
+        } else {
+          throw new Error(res.data?.message || 'خطای سرور')
+        }
+      } catch (e) {
+        this.resultSuccess = false
+        this.resultMessage = e?.response?.data?.message || 'خطا در ارتباط با سرور. لطفاً مجدداً تلاش نمایید.'
+      } finally {
+        this.submitting = false
+      }
+    },
+  },
+}
+</script>
+
+<style scoped>
+.access-form-wrapper {
+  background: #f5f5f5;
+  min-height: 100vh;
+  padding: 20px;
+  font-family: 'IRANSans', 'Tahoma', sans-serif;
+}
+.access-form-page {
+  background: #fff;
+  border: 2px solid #333;
+  max-width: 900px;
+  margin: 0 auto;
+  font-size: 13px;
+  color: #111;
+}
+
+/* ===== Header ===== */
+.form-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 2px solid #333;
+  padding: 8px 14px;
+  background: #f0f0f0;
+}
+.header-right, .header-left {
+  font-weight: bold;
+  font-size: 13px;
+}
+
+/* ===== پیش‌متن ===== */
+.preamble-section {
+  padding: 10px 14px;
+  border-bottom: 1px solid #555;
+  text-align: center;
+}
+.basmala  { font-size: 14px; font-weight: bold; margin-bottom: 4px; }
+.motto    { font-size: 13px; font-weight: bold; margin-bottom: 8px; }
+.preamble-text { font-size: 11.5px; text-align: justify; line-height: 1.9; margin: 0; }
+
+/* ===== ردیف‌های فرم ===== */
+.form-row-border {
+  display: flex;
+  border-bottom: 1px solid #555;
+  flex-wrap: wrap;
+}
+.form-cell {
+  flex: 1;
+  padding: 6px 10px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.form-cell.cell-sm { flex: 0 0 auto; min-width: 110px; }
+.form-cell.border-start { border-left: 1px solid #555; }
+.cell-label { font-weight: bold; margin-left: 6px; white-space: nowrap; }
+.form-number { font-weight: bold; color: #0055a5; }
+
+.radio-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 4px;
+  cursor: pointer;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.radio-label input { margin: 0; cursor: pointer; }
+
+/* ===== عنوان بخش ===== */
+.section-title {
+  background: #e8e8e8;
+  border-bottom: 1px solid #555;
+  border-top: 1px solid #555;
+  padding: 5px 12px;
+  font-weight: bold;
+  font-size: 12.5px;
+}
+
+/* ===== فیلدها ===== */
+.form-field-group {
+  flex: 1;
+  padding: 7px 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.form-field-group.border-start { border-left: 1px solid #555; }
+
+.field-label {
+  font-size: 12px;
+  font-weight: bold;
+  white-space: nowrap;
+  margin: 0;
+  color: #333;
+  flex-shrink: 0;
+}
+.field-value {
+  font-size: 12.5px;
+  color: #111;
+  flex: 1;
+}
+.field-value.text-muted { color: #aaa; }
+
+.field-input {
+  flex: 1;
+  border: none;
+  border-bottom: 1px solid #888;
+  padding: 3px 4px;
+  font-size: 12px;
+  font-family: inherit;
+  outline: none;
+  background: transparent;
+  text-align: right;
+  direction: rtl;
+  min-width: 60px;
+}
+.field-input:focus { border-bottom-color: #0055a5; }
+
+/* ===== select ===== */
+.select-wrap { flex: 1; min-width: 0; }
+.field-select {
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid #888;
+  padding: 3px 4px;
+  font-size: 12px;
+  font-family: inherit;
+  background: transparent;
+  direction: rtl;
+  outline: none;
+  cursor: pointer;
+  color: #111;
+}
+.field-select:focus { border-bottom-color: #0055a5; }
+.field-select:disabled { color: #aaa; cursor: default; }
+
+/* ===== یادداشت ===== */
+.auth-cases-note {
+  font-size: 11px;
+  color: #555;
+  padding: 4px 14px;
+  border-bottom: 1px solid #ddd;
+  font-style: italic;
+}
+
+/* ===== متن تعهد ===== */
+.commitment-section { padding: 10px 14px; border-bottom: 1px solid #555; }
+.commitment-text { font-size: 11.5px; text-align: justify; line-height: 1.9; margin: 0; }
+
+/* ===== پاورقی ===== */
+.footer-notes { padding: 8px 14px; border-bottom: 1px solid #555; }
+.footer-notes p { font-size: 11px; margin: 3px 0; line-height: 1.7; }
+.footer-end { font-weight: bold; margin-top: 6px !important; text-align: center; }
+
+/* ===== دکمه‌ها ===== */
+.submit-section {
+  padding: 14px;
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+.submit-btn {
+  background: #0055a5;
+  color: #fff;
+  border: none;
+  padding: 10px 40px;
+  font-size: 14px;
+  font-family: inherit;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.submit-btn:hover:not(:disabled) { background: #003d7a; }
+.submit-btn:disabled { background: #aaa; cursor: not-allowed; }
+
+.back-btn {
+  background: #fff;
+  color: #555;
+  border: 1px solid #bbb;
+  padding: 10px 28px;
+  font-size: 14px;
+  font-family: inherit;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.back-btn:hover { background: #f0f0f0; color: #333; }
+
+/* ===== پیام نتیجه ===== */
+.result-msg {
+  margin: 0 14px 14px;
+  padding: 10px 14px;
+  border-radius: 4px;
+  font-size: 13px;
+  text-align: center;
+}
+.result-msg.success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+.result-msg.error   { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+
+@media print {
+  .submit-section { display: none; }
+  .result-msg { display: none; }
+  .access-form-wrapper { background: #fff; padding: 0; }
+}
+</style>

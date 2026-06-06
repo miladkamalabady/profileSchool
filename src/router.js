@@ -8,108 +8,39 @@ Vue.use(VueRouter);
 const routes = [
   {
     path: "/",
-    redirect: `home`,
+    redirect: { name: 'accessRequestList' },
   },
   {
     path: "/sso",
-    meta: { title: 'سامانه مدارس' },
+    meta: { title: 'سامانه درخواست دسترسی' },
     component: () => import(/* webpackChunkName: "sso" */ "./views/home/callbacksso"),
   },
 
-  // ===== School Public Portal =====
-  {
-    path: "/school/:schoolId",
-    meta: { title: 'صفحه مدرسه' },
-    component: () => import("./views/school/SchoolLayout"),
-    children: [
-
-      {
-        path: "",
-        name: "schoolHome",
-        component: () => import("./views/school/SchoolHome"),
-        meta: { title: 'معرفی مدرسه' },
-      },
-
-      {
-        path: "news",
-        name: "schoolNews",
-        component: () => import("./views/school/SchoolNews"),
-        meta: { title: 'مشاهده اخبار' }
-      },
-
-      {
-        path: "news/:id",
-        name: "schoolNewsDetail",
-        component: () => import("./views/school/SchoolNewsDetail"),
-        meta: { title: 'مشاهده خبر' }
-      },
-
-      {
-        path: "teachers",
-        name: "schoolTeachers",
-        component: () => import("./views/school/SchoolTeachers"),
-        meta: { title: 'معلمان مدرسه' }
-      },
-
-      {
-        path: "activities",
-        name: "schoolActivities",
-        component: () => import("./views/school/SchoolActivities"),
-        meta: { title: 'فعالیت مدرسه' }
-      },
-
-      {
-        path: "about",
-        name: "schoolAbout",
-        component: () => import("./views/school/SchoolAbout"),
-        meta: { title: 'درباره مدرسه' }
-      }
-    ]
-  },// ===== Admin Panel =====
-  {
-    path: "/admin",
-     component: () => import("./views/admin/AdminLayout"),
-    meta: { title: 'پنل ادمین' },
-    redirect: "/admin/dashboard",
-    // meta: { loginRequired: true },
-    children: [
-      {
-        path: "dashboard",
-        name: "adminDashboard",
-        component: () => import("./views/admin/AdminDashboard"),
-        meta: { title: 'داشبورد ادمین' },
-      },
-      {
-        path: "news",
-        name: "adminNews",
-        component: () => import("./views/admin/AdminNews"),
-        meta: { title: 'پنل ادمین اخبار', role: UserRole.Principal }
-      },
-      {
-        path: "news/create",
-        name: "adminNewsCreate",
-        component: () => import("./views/admin/AdminCreateActivity"),
-        meta: { title: 'ایجاد خبر', role: UserRole.Principal }
-      },
-      {
-        path: "activities/create",
-        name: "adminActivities",
-        component: () => import("./views/admin/AdminActivities"),
-        meta: { title: 'ایجاد فعالیت', role: UserRole.Principal }
-      },{
-        path: "school-info",
-        name: "adminSchoolInfo",
-        component: () => import("./views/admin/AdminSchoolInfo"),
-        meta: { title: 'ثبت اطلاعات مدرسه', role: UserRole.Principal }
-      }
-    ]
-  },
   
+  // ===== Access Request =====
+  {
+    path: "/access-request",
+    name: "accessRequestList",
+    component: () => import("./views/school/AccessRequestList"),
+    meta: { title: 'لیست درخواست‌های دسترسی' },
+  },
+  {
+    path: "/access-request/new",
+    name: "accessRequestForm",
+    component: () => import("./views/school/AccessRequestForm"),
+    meta: { title: 'فرم درخواست دسترسی' },
+  },
+  {
+    path: "/access-request/review/:id?",
+    name: "accessRequestReview",
+    component: () => import("./views/school/AccessRequestReview"),
+    meta: { title: 'بررسی درخواست دسترسی' },
+  },
+
   {
     name: "home",
     path: '/home',
-    component: () => import(/* webpackChunkName: "home" */ "./views/school/SchoolHome"),
-    meta: { loginRequired: false, title: 'خانه' },
+    redirect: { name: 'accessRequestList' },
   },
   {
     path: "/error",
@@ -135,10 +66,10 @@ const router = new VueRouter({
 // router.beforeEach(AuthGuard);
 router.afterEach((to) => {
 
-  const defaultTitle = 'سامانه مدارس';
+  const defaultTitle = 'سامانه درخواست دسرتسی';
   document.title = (to.meta.title || defaultTitle) + ' | ' + defaultTitle;
 
-  const description = to.meta.description || 'سامانه هوشمند مدیریت مدارس';
+  const description = to.meta.description || 'سامانه هوشمند درخواست دسترسی';
 
   let meta = document.querySelector("meta[name='description']");
   if (!meta) {

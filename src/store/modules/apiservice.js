@@ -80,9 +80,7 @@ commit.commit('setProcessing', true)
       if(error.message==('Network Error') && location.href!='https://profile.medu.ir' && location.href!='http://localhost:2000/unauthorized'){
         let err = "خطای ارتباط با سرور!";
         commit.commit('setError', err)
-        
-        // if (location.href == 'https://profile.medu.ir/')
-        location.replace("/unauthorized");
+        // location.replace("/unauthorized"); // removed: handled by Vuex actions
       }
       else if (!error.response?.status) {
         commit.commit('clearError')
