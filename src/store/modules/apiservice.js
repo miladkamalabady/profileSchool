@@ -18,6 +18,7 @@ commit.commit('setProcessing', true)
 
   let user = userinfo.state.currentUser;
 
+
   let config = {
     url: apiUrlrtb + url,
     method: method || 'POST',

@@ -326,6 +326,7 @@ export default {
   },
   methods: {
     async loadSystems() {
+      
       this.loadingSystems = true
       try {
         const res = await axios.get(`${apiHerasatUrl}/System/GetList`)

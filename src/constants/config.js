@@ -1,9 +1,17 @@
+import axios from 'axios'
+
 export const defaultMenuType = 'menu-default' // 'menu-default', 'menu-sub-hidden', 'menu-hidden';
 export const adminRoot = '/app';
 export const searchPath = `${adminRoot}/pages/miscellaneous/search`
 export const buyUrl = '#'
 
-export const apiHerasatUrl = 'http://localhost/apiherasat';
+export var apiHerasatUrl = 'http://localhost/apiherasat';
+
+async function doGetRequest() {
+  let res = await axios.get('/../config.js');
+  apiHerasatUrl = (JSON.parse(res.data)[0].apiHerasatUrl);
+}
+doGetRequest();
 
 
 export const subHiddenBreakpoint = 1440
