@@ -34,6 +34,8 @@
       <div v-if="finalStatus" :class="['final-status', finalStatus]">
         <span v-if="finalStatus === 'approved'">✓ درخواست تأیید و مختومه شد</span>
         <span v-if="finalStatus === 'rejected'">✗ درخواست رد شد</span>
+        <span v-if="finalStatus === 'returned'">↩ درخواست بازگردانده شد</span>
+        <span v-if="finalStatus === 'cancelled'">✕ درخواست لغو شد</span>
       </div>
 
       <!-- ===== اطلاعات درخواست ===== -->
@@ -123,8 +125,23 @@
         </div>
       </div>
 
-      <!-- ===== پنل اقدام (فقط وقتی درخواست در انتظار است) ===== -->
-      <div v-if="!finalStatus" class="action-panel">
+      <!-- ===== پنل لغو توسط درخواست‌دهنده ===== -->
+      <div v-if="!finalStatus && isRequester && currentStep === 0" class="action-panel">
+        <div class="section-title">لغو درخواست</div>
+        <div class="cancel-note">قبل از تأیید مدیر بالادستی می‌توانید درخواست را لغو کنید.</div>
+        <div class="action-buttons">
+          <button class="btn-cancel" @click="cancelRequest" :disabled="processing">
+            <span v-if="processing && pendingAction === 'cancel'">در حال پردازش...</span>
+            <span v-else>✕ لغو درخواست</span>
+          </button>
+        </div>
+        <div v-if="actionMessage" :class="['action-result', actionSuccess ? 'success' : 'error']">
+          {{ actionMessage }}
+        </div>
+      </div>
+
+      <!-- ===== پنل اقدام مدیر ===== -->
+      <div v-if="!finalStatus && isCurrentApprover" class="action-panel">
         <div class="section-title">اقدام {{ steps[currentStep] }}</div>
         <div class="current-approver">
           <span class="info-label">{{ steps[currentStep] }}:</span>
@@ -161,6 +178,11 @@
         </div>
       </div>
 
+      <!-- ===== پیام انتظار برای سایر کاربران ===== -->
+      <div v-if="!finalStatus && !isCurrentApprover && !isRequester" class="waiting-panel">
+        در انتظار اقدام {{ steps[currentStep] }} ({{ currentApprover.name || 'تعریف نشده' }})
+      </div>
+
       </template><!-- end v-if="!loading && !loadError" -->
 
     </div>
@@ -171,6 +193,26 @@
 import axios from 'axios'
 import { mapGetters } from 'vuex'
 import { apiHerasatUrl } from '@/constants/config'
+
+function g2j(dateStr) {
+  if (!dateStr) return ''
+  const d = new Date(dateStr.replace(' ', 'T'))
+  if (isNaN(d)) return dateStr
+  let gy = d.getFullYear(), gm = d.getMonth() + 1, gd = d.getDate()
+  const g_d_no = [31, 28 + (gy % 4 === 0 && (gy % 100 !== 0 || gy % 400 === 0) ? 1 : 0), 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+  let g_day_no = 365 * (gy - 1600) + Math.floor((gy - 1600 + 3) / 4) - Math.floor((gy - 1600 + 99) / 100) + Math.floor((gy - 1600 + 399) / 400)
+  for (let i = 0; i < gm - 1; i++) g_day_no += g_d_no[i]
+  g_day_no += gd - 1
+  let j_day_no = g_day_no - 79
+  let j_np = Math.floor(j_day_no / 12053); j_day_no %= 12053
+  let jy = 979 + 33 * j_np + 4 * Math.floor(j_day_no / 1461)
+  j_day_no %= 1461
+  if (j_day_no >= 366) { jy += Math.floor((j_day_no - 1) / 365); j_day_no = (j_day_no - 1) % 365 }
+  const j_d_no = [31, 31, 31, 31, 31, 31, 30, 30, 30, 30, 30, 29]
+  let jm = 0
+  for (jm = 0; jm < 11 && j_day_no >= j_d_no[jm]; jm++) j_day_no -= j_d_no[jm]
+  return `${jy}/${String(jm + 1).padStart(2, '0')}/${String(j_day_no + 1).padStart(2, '0')}`
+}
 
 export default {
   name: 'AccessRequestReview',
@@ -193,8 +235,17 @@ export default {
   },
   computed: {
     ...mapGetters(['currentUser']),
+    myNationalCode() {
+      const u = this.currentUser || {}
+      return u.nationalCode || u.national_code || ''
+    },
     currentApprover() { return this.approvers[this.currentStep] || {} },
-    isRejected()       { return this.finalStatus === 'rejected' },
+    isRejected()      { return this.finalStatus === 'rejected' },
+    isRequester()     { return !!this.myNationalCode && this.myNationalCode === this.request.nationalCode },
+    isCurrentApprover() {
+      const nc = this.currentApprover.nationalCode
+      return !!nc && nc === this.myNationalCode
+    },
     subjectLabel() {
       return this.request.subject === 'hardware' ? 'تجهیزات سخت‌افزاری' : 'سامانه نرم‌افزاری'
     },
@@ -250,7 +301,7 @@ export default {
           name:     h.approver_name,
           action:   h.action,
           comment:  h.comment,
-          date:     h.created_at?.slice(0, 10) || '',
+          date:     g2j(h.created_at),
         }))
 
         // approver مرحله جاری
@@ -356,8 +407,30 @@ export default {
       }
     },
 
+    async cancelRequest() {
+      this.processing    = true
+      this.pendingAction = 'cancel'
+      this.actionMessage = ''
+      try {
+        const res = await axios.post(`${apiHerasatUrl}/AccessRequest/Cancel`, {
+          id:                     this.request.id,
+          requester_national_code: this.myNationalCode,
+        })
+        if (!res.data?.status) throw new Error(res.data?.message || 'خطای سرور')
+        this.finalStatus   = 'cancelled'
+        this.actionSuccess = true
+        this.actionMessage = 'درخواست با موفقیت لغو شد.'
+      } catch (e) {
+        this.actionSuccess = false
+        this.actionMessage = e?.response?.data?.message || 'خطا در لغو درخواست'
+      } finally {
+        this.processing    = false
+        this.pendingAction = null
+      }
+    },
+
     actionLabel(action) {
-      const map = { approved: 'تأیید شد', rejected: 'رد شد', returned: 'بازگشت داده شد' }
+      const map = { approved: 'تأیید شد', rejected: 'رد شد', returned: 'بازگشت داده شد', cancelled: 'لغو شد' }
       return map[action] || action
     },
   },
@@ -612,4 +685,27 @@ export default {
 }
 .action-result.success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
 .action-result.error   { background: #fff3cd; color: #856404; border: 1px solid #ffeeba; }
+
+.final-status.cancelled { background: #e2e3e5; color: #383d41; }
+.final-status.returned  { background: #fff3cd; color: #856404; }
+
+.cancel-note { font-size: 12px; color: #856404; padding: 8px 0 4px; }
+.btn-cancel {
+  background: #6c757d; color: #fff;
+  border: none; padding: 9px 24px;
+  font-size: 13px; font-family: inherit;
+  border-radius: 4px; cursor: pointer; font-weight: bold;
+}
+.btn-cancel:hover:not(:disabled) { background: #545b62; }
+.btn-cancel:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.waiting-panel {
+  padding: 14px 16px;
+  margin: 10px 14px;
+  background: #f8f9fa;
+  border: 1px solid #dee2e6;
+  border-radius: 4px;
+  color: #555;
+  font-size: 13px;
+}
 </style>

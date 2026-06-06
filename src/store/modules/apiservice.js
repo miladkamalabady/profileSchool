@@ -1,6 +1,4 @@
-import {
-  apiUrlrtb
-} from '../../constants/config'
+import { apiHerasatUrl as apiUrlrtb } from '../../constants/config'
 
 
 import userinfo from '../../store/modules/user'
