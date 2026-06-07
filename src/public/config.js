@@ -1,0 +1,1 @@
+"[{\"apiHerasatUrl\":\"http://localhost/apiherasat\"}]"

@@ -5,9 +5,9 @@
       <!-- ===== Header ===== -->
       <header class="hs-header">
         <div class="hs-brand">
-          <div class="hs-logo-box">ح</div>
+          <div class="hs-logo-box">د</div>
           <div class="hs-brand-text">
-            <span class="hs-brand-title">مرکز حراست</span>
+            <span class="hs-brand-title">سامانه مدیریت درخواست‌های دسترسی</span>
             <span class="hs-brand-sub">وزارت آموزش و پرورش</span>
           </div>
         </div>
@@ -58,7 +58,6 @@
           <span v-if="finalStatus === 'approved'">✓ درخواست تأیید نهایی و مختومه شد</span>
           <span v-if="finalStatus === 'rejected'">✗ درخواست رد شد</span>
           <span v-if="finalStatus === 'returned'">↩ درخواست بازگردانده شد</span>
-          <span v-if="finalStatus === 'cancelled'">✕ درخواست لغو شد</span>
         </div>
 
         <!-- ===== اطلاعات درخواست ===== -->
@@ -66,59 +65,59 @@
           <div class="hs-section-head">مشخصات درخواست</div>
           <div class="hs-info-grid">
             <div class="hs-info-item">
-              <span class="hs-info-label">نام و نام خانوادگی</span>
+              <span class="hs-info-label">نام و نام خانوادگی:</span>
               <span class="hs-info-val">{{ request.fullName }}</span>
             </div>
             <div class="hs-info-item">
-              <span class="hs-info-label">کد ملی</span>
+              <span class="hs-info-label">کد ملی:</span>
               <span class="hs-info-val">{{ request.nationalCode }}</span>
             </div>
             <div class="hs-info-item">
-              <span class="hs-info-label">شماره همراه</span>
+              <span class="hs-info-label">شماره همراه:</span>
               <span class="hs-info-val">{{ request.mobile }}</span>
             </div>
             <div class="hs-info-item">
-              <span class="hs-info-label">موضوع فرم</span>
+              <span class="hs-info-label">موضوع فرم:</span>
               <span class="hs-info-val">{{ subjectLabel }}</span>
             </div>
             <div class="hs-info-item">
-              <span class="hs-info-label">سطح طبقه‌بندی</span>
+              <span class="hs-info-label">سطح طبقه‌بندی:</span>
               <span class="hs-info-val">{{ classificationLabel }}</span>
             </div>
             <div class="hs-info-item">
-              <span class="hs-info-label">حوزه دسترسی</span>
+              <span class="hs-info-label">حوزه دسترسی:</span>
               <span class="hs-info-val">{{ zoneLabel }}</span>
             </div>
             <div class="hs-info-item">
-              <span class="hs-info-label">سطح دسترسی</span>
+              <span class="hs-info-label">سطح دسترسی:</span>
               <span class="hs-info-val">{{ accessLevelLabel }}</span>
             </div>
             <div class="hs-info-item">
-              <span class="hs-info-label">عنوان سامانه</span>
+              <span class="hs-info-label">عنوان سامانه:</span>
               <span class="hs-info-val">{{ request.systemTitle }}</span>
             </div>
             <div class="hs-info-item">
-              <span class="hs-info-label">نقش دسترسی</span>
+              <span class="hs-info-label">نقش دسترسی:</span>
               <span class="hs-info-val">{{ request.accessRole }}</span>
             </div>
             <div class="hs-info-item">
-              <span class="hs-info-label">درگاه ورود</span>
+              <span class="hs-info-label">درگاه ورود:</span>
               <span class="hs-info-val">{{ request.entryGateway }}</span>
             </div>
             <div class="hs-info-item">
-              <span class="hs-info-label">نام کاربری</span>
+              <span class="hs-info-label">نام کاربری:</span>
               <span class="hs-info-val">{{ request.username }}</span>
             </div>
             <div class="hs-info-item">
-              <span class="hs-info-label">شماره نامه</span>
+              <span class="hs-info-label">شماره نامه:</span>
               <span class="hs-info-val">{{ request.letterNumber }}</span>
             </div>
             <div class="hs-info-item">
-              <span class="hs-info-label">تاریخ نامه</span>
+              <span class="hs-info-label">تاریخ نامه:</span>
               <span class="hs-info-val">{{ request.letterDate }}</span>
             </div>
             <div class="hs-info-item">
-              <span class="hs-info-label">صادره از واحد</span>
+              <span class="hs-info-label">صادره از واحد:</span>
               <span class="hs-info-val">{{ request.issuingUnit }}</span>
             </div>
           </div>
@@ -153,12 +152,12 @@
 
         <!-- ===== پنل لغو (درخواست‌دهنده) ===== -->
         <div v-if="!finalStatus && isRequester && currentStep === 0" class="hs-card hs-action-card cancel-card">
-          <div class="hs-section-head">لغو درخواست</div>
-          <p class="hs-cancel-note">قبل از تأیید مدیر بالادستی می‌توانید درخواست را لغو کنید.</p>
+          <div class="hs-section-head">حذف درخواست</div>
+          <p class="hs-cancel-note">قبل از تأیید مدیر بالادستی می‌توانید درخواست را حذف کنید. درخواست حذف‌شده آرشیو می‌گردد.</p>
           <div class="hs-action-buttons">
             <button class="hs-btn hs-btn-cancel" @click="cancelRequest" :disabled="processing">
               <span v-if="processing && pendingAction === 'cancel'">در حال پردازش...</span>
-              <span v-else>✕ لغو درخواست</span>
+              <span v-else>🗑 حذف درخواست</span>
             </button>
           </div>
           <div v-if="actionMessage" :class="['hs-action-result', actionSuccess ? 'success' : 'error']">
@@ -169,22 +168,35 @@
         <!-- ===== پنل اقدام مدیر ===== -->
         <div v-if="!finalStatus && isCurrentApprover" class="hs-card hs-action-card">
           <div class="hs-section-head">اقدام {{ steps[currentStep] }}</div>
+          <div v-if="currentStep > 0 && request.managerIsManual" class="hs-manual-warn">
+            ⚠ کدملی مدیر بالادستی این درخواست به صورت دستی وارد شده است. قبل از تأیید، صحت آن را بررسی نمایید.
+          </div>
           <div class="hs-approver-row">
             <span class="hs-info-label">تأییدکننده:</span>
             <span class="hs-approver-name">{{ currentApprover.name }}</span>
             <span class="hs-approver-nc">({{ currentApprover.nationalCode }})</span>
           </div>
           <div class="hs-comment-area">
-            <label class="hs-field-label">توضیحات (اختیاری)</label>
+            <label class="hs-field-label">
+              توضیحات
+              <span class="hs-required-note">(در صورت رد یا بازگشت اجباری است)</span>
+            </label>
             <textarea
-              class="hs-comment-input"
+              :class="['hs-comment-input', { 'hs-comment-required': commentError }]"
               v-model="actionComment"
               rows="3"
               placeholder="در صورت نیاز توضیحات خود را وارد کنید..."
             ></textarea>
+            <span v-if="commentError" class="hs-comment-error">{{ commentError }}</span>
+          </div>
+          <div v-if="currentStep > 0" class="hs-activate-check">
+            <label class="hs-activate-label">
+              <input type="checkbox" v-model="confirmActivated" class="hs-activate-input" />
+              تأیید می‌کنم که دسترسی لازم را در سامانه <strong>{{ request.systemTitle || 'مربوطه' }}</strong> فعال کرده‌ام.
+            </label>
           </div>
           <div class="hs-action-buttons">
-            <button class="hs-btn hs-btn-approve" @click="doAction('approved')" :disabled="processing">
+            <button class="hs-btn hs-btn-approve" @click="doAction('approved')" :disabled="processing || (currentStep > 0 && !confirmActivated)">
               <span v-if="processing && pendingAction === 'approved'">در حال پردازش...</span>
               <span v-else>✓ تأیید</span>
             </button>
@@ -236,7 +248,9 @@ function g2j(dateStr) {
   const j_d_no = [31, 31, 31, 31, 31, 31, 30, 30, 30, 30, 30, 29]
   let jm = 0
   for (jm = 0; jm < 11 && j_day_no >= j_d_no[jm]; jm++) j_day_no -= j_d_no[jm]
-  return `${jy}/${String(jm + 1).padStart(2, '0')}/${String(j_day_no + 1).padStart(2, '0')}`
+  const hh = String(d.getHours()).padStart(2, '0')
+  const mm = String(d.getMinutes()).padStart(2, '0')
+  return `${jy}/${String(jm + 1).padStart(2, '0')}/${String(j_day_no + 1).padStart(2, '0')} ${hh}:${mm}`
 }
 
 export default {
@@ -252,8 +266,10 @@ export default {
       request:       {},
       approvers:     [null, null, null],
       history:       [],
-      actionComment: '',
-      processing:    false,
+      actionComment:      '',
+      commentError:       '',
+      confirmActivated:   false,
+      processing:         false,
       pendingAction: null,
       actionMessage: '',
       actionSuccess: false,
@@ -272,12 +288,18 @@ export default {
       return !!nc && nc === this.myNationalCode
     },
     subjectLabel()       { return this.request.subject === 'hardware' ? 'تجهیزات سخت‌افزاری' : 'سامانه نرم‌افزاری' },
-    classificationLabel(){ return this.request.classificationLevel === 'confidential' ? 'محرمانه' : 'خیلی‌محرمانه' },
+    classificationLabel() {
+      const map = { normal: 'عادی', confidential: 'محرمانه', topSecret: 'خیلی‌محرمانه' }
+      return map[this.request.classificationLevel] || this.request.classificationLevel || ''
+    },
     zoneLabel() {
       const map = { region: 'منطقه', province: 'استان', headquarter: 'ستاد' }
       return map[this.request.accessZone] || ''
     },
-    accessLevelLabel()   { return this.request.accessLevel === 'user' ? 'کاربر سیستم' : 'مدیر سیستم' },
+    accessLevelLabel() {
+      const map = { user: 'کاربر سیستم', admin: 'مدیر سیستم' }
+      return map[this.request.accessLevel] || this.request.accessLevel || ''
+    },
   },
   mounted() {
     this.darkMode = localStorage.getItem('hs-dark') === '1'
@@ -314,6 +336,7 @@ export default {
           nationalCode:        d.requester_national_code,
           mobile:              d.requester_mobile,
           issuingUnit:         [d.requester_province, d.requester_region].filter(Boolean).join(' - '),
+          managerIsManual:     d.manager_is_manual || false,
         }
 
         this.currentStep = Number(d.current_step)
@@ -370,19 +393,22 @@ export default {
     },
 
     async doAction(action) {
+      this.commentError = ''
+      if ((action === 'rejected' || action === 'returned') && !this.actionComment.trim()) {
+        this.commentError = 'توضیحات برای رد یا بازگشت الزامی است'
+        return
+      }
       this.processing    = true
       this.pendingAction = action
       this.actionMessage = ''
       try {
         const approver = this.currentApprover
         const res = await axios.post(`${apiHerasatUrl}/AccessRequest/DoAction`, {
-          id:                     this.request.id,
-          step:                   this.currentStep,
+          id:        this.request.id,
+          step:      this.currentStep,
           action,
-          role_name:              this.steps[this.currentStep],
-          approver_national_code: approver.nationalCode || '',
-          approver_name:          approver.name         || '',
-          comment:                this.actionComment,
+          role_name: this.steps[this.currentStep],
+          comment:   this.actionComment,
         })
         if (!res.data?.status) throw new Error(res.data?.message || 'خطای سرور')
 
@@ -416,9 +442,10 @@ export default {
         this.actionMessage = e?.response?.data?.message || 'خطا در ثبت اقدام'
         this.actionSuccess  = false
       } finally {
-        this.actionComment = ''
-        this.processing    = false
-        this.pendingAction = null
+        this.actionComment    = ''
+        this.confirmActivated = false
+        this.processing       = false
+        this.pendingAction    = null
       }
     },
 
@@ -428,16 +455,16 @@ export default {
       this.actionMessage = ''
       try {
         const res = await axios.post(`${apiHerasatUrl}/AccessRequest/Cancel`, {
-          id:                      this.request.id,
-          requester_national_code: this.myNationalCode,
+          id: this.request.id,
         })
+        console.log('[Cancel response]', res.data)
         if (!res.data?.status) throw new Error(res.data?.message || 'خطای سرور')
-        this.finalStatus   = 'cancelled'
         this.actionSuccess = true
-        this.actionMessage = 'درخواست با موفقیت لغو شد.'
+        this.actionMessage = 'درخواست حذف شد. در حال بازگشت به لیست...'
+        setTimeout(() => this.$router.push({ name: 'accessRequestList' }), 1500)
       } catch (e) {
         this.actionSuccess = false
-        this.actionMessage = e?.response?.data?.message || 'خطا در لغو درخواست'
+        this.actionMessage = e?.response?.data?.message || 'خطا در حذف درخواست'
       } finally {
         this.processing    = false
         this.pendingAction = null
@@ -688,7 +715,7 @@ export default {
   border-bottom: 1px solid var(--border);
   border-left: 1px solid var(--border);
   display: flex;
-  flex-direction: column;
+  /* flex-direction: column; */
   gap: 3px;
 }
 .hs-info-item:nth-child(3n+1) { border-left: none; }
@@ -855,4 +882,47 @@ export default {
   .hs-info-item:nth-child(3n+1) { border-left: 1px solid var(--border); }
   .hs-info-item:nth-child(2n+1) { border-left: none; }
 }
+
+/* ===== تأیید فعال‌سازی سامانه ===== */
+.hs-activate-check {
+  margin: 0 16px 12px;
+  padding: 10px 14px;
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+  border-radius: 8px;
+}
+.hs-activate-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: #0369a1;
+  cursor: pointer;
+  line-height: 1.5;
+}
+.hs-activate-input { width: 16px; height: 16px; cursor: pointer; flex-shrink: 0; accent-color: #0369a1; }
+.hs-shell.dark .hs-activate-check { background: rgba(14,165,233,0.1); border-color: rgba(14,165,233,0.3); }
+.hs-shell.dark .hs-activate-label { color: #38bdf8; }
+
+/* ===== هشدار ورود دستی مدیر ===== */
+.hs-manual-warn {
+  margin: 10px 16px 0;
+  padding: 10px 14px;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  border-radius: 8px;
+  font-size: 12.5px;
+  color: #92400e;
+  line-height: 1.5;
+}
+.hs-shell.dark .hs-manual-warn {
+  background: rgba(251,191,36,0.1);
+  border-color: rgba(251,191,36,0.3);
+  color: #fbbf24;
+}
+
+/* ===== توضیحات اجباری ===== */
+.hs-required-note { font-size: 11px; color: #ef4444; font-weight: normal; margin-right: 6px; }
+.hs-comment-required { border-color: #ef4444 !important; background: #fff5f5 !important; }
+.hs-comment-error { font-size: 12px; color: #ef4444; margin-top: 4px; display: block; }
 </style>

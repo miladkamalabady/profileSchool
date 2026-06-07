@@ -18,7 +18,7 @@ module.exports = {
     clientLogLevel: 'warning',
     hot: true,
     disableHostCheck: true,
-    contentBase: 'dist',
+    contentBase: ['dist', 'public'],
     compress: true,
     open: true,
     overlay: { warnings: false, errors: true },

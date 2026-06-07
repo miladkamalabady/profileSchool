@@ -42,6 +42,43 @@ const routes = [
     path: '/home',
     redirect: { name: 'accessRequestList' },
   },
+  // ===== Admin =====
+  {
+    path: "/admin",
+    component: () => import("./views/admin/AdminLayout"),
+    meta: { loginRequired: true, roles: ['ADMIN'] },
+    children: [
+      {
+        path: "",
+        redirect: "reports",
+      },
+      {
+        path: "reports",
+        name: "adminReports",
+        component: () => import("./views/admin/RequestReports"),
+        meta: { title: 'گزارش درخواست‌ها', loginRequired: true, roles: ['ADMIN'] },
+      },
+      {
+        path: "users",
+        name: "adminUsers",
+        component: () => import("./views/admin/UserManagement"),
+        meta: { title: 'مدیریت کاربران', loginRequired: true, roles: ['ADMIN'] },
+      },
+      {
+        path: "systems",
+        name: "adminSystems",
+        component: () => import("./views/admin/SystemManagement"),
+        meta: { title: 'مدیریت سامانه‌ها', loginRequired: true, roles: ['ADMIN'] },
+      },
+      {
+        path: "roles",
+        name: "adminRoles",
+        component: () => import("./views/admin/RoleManagement"),
+        meta: { title: 'مدیریت نقش سامانه‌ها', loginRequired: true, roles: ['ADMIN'] },
+      },
+    ],
+  },
+
   {
     path: "/error",
     component: () => import(/* webpackChunkName: "home" */ "./views/Error"),
@@ -63,7 +100,7 @@ const router = new VueRouter({
   routes,
   mode: "history",
 });
-// router.beforeEach(AuthGuard);
+router.beforeEach(AuthGuard);
 router.afterEach((to) => {
 
   const defaultTitle = 'سامانه درخواست دسرتسی';

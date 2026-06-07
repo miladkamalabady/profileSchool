@@ -15,6 +15,8 @@ function buildUser(herasatData) {
     province:      h.province,
     region:        h.region,
     mobile:        h.mobile,
+    isAdmin:       !!(h.is_admin || herasatData.is_admin),
+    roles:         (h.is_admin || herasatData.is_admin) ? ['ADMIN'] : (h.roles || herasatData.roles || []),
   }
 }
 

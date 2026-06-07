@@ -2,8 +2,7 @@ export const defaultMenuType = 'menu-default' // 'menu-default', 'menu-sub-hidde
 export const adminRoot = '/app';
 export const searchPath = `${adminRoot}/pages/miscellaneous/search`
 export const buyUrl = '#'
-
-export const apiHerasatUrl = 'http://localhost/apiherasat';
+export const apiHerasatUrl = (window.APP_CONFIG && window.APP_CONFIG.apiHerasatUrl) || '/apiherasat';
 
 
 export const subHiddenBreakpoint = 1440

@@ -7218,8 +7218,8 @@ i.large-icon {
 
   // Main
   main {
-    margin-right: $sub-menu-width + $main-menu-width + $main-margin;
-    margin-left: $main-margin !important;
+    // margin-left: $sub-menu-width + $main-menu-width + $main-margin;
+    margin-right: $main-margin !important;
     overflow: initial !important;
 
     &.default-transition {

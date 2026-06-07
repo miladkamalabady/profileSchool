@@ -34,7 +34,7 @@ CREATE TABLE `access_requests` (
   `subject` enum('hardware','software') COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'موضوع فرم',
   `classification_level` enum('confidential','topSecret') COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'سطح طبقه‌بندی',
   `access_zone` enum('region','province','headquarter') COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'حوزه دسترسی',
-  `access_level` enum('user','admin') COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'سطح دسترسی',
+  `access_level` enum('normal','user','admin') COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'سطح دسترسی',
   `system_code` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'کد سامانه',
   `system_title` varchar(200) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT 'عنوان سامانه',
   `access_role` varchar(200) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'نقش دسترسی',

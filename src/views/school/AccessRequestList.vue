@@ -5,9 +5,9 @@
       <!-- ===== Header ===== -->
       <header class="hs-header">
         <div class="hs-brand">
-          <div class="hs-logo-box">ح</div>
+          <div class="hs-logo-box">د</div>
           <div class="hs-brand-text">
-            <span class="hs-brand-title">مرکز حراست</span>
+            <span class="hs-brand-title">سامانه مدیریت درخواست‌های دسترسی</span>
             <span class="hs-brand-sub">وزارت آموزش و پرورش</span>
           </div>
         </div>
@@ -235,19 +235,18 @@ export default {
       localStorage.setItem('hs-dark', this.darkMode ? '1' : '0')
     },
     async loadAll() {
-      const nc = this.nationalCode
-      if (!nc) return
       this.loading = true
       this.error = ''
       try {
         const [mine, inbox, archive] = await Promise.all([
-          axios.get(`${apiHerasatUrl}/AccessRequest/GetList`,    { params: { national_code: nc } }),
-          axios.get(`${apiHerasatUrl}/AccessRequest/GetInbox`,   { params: { national_code: nc } }),
-          axios.get(`${apiHerasatUrl}/AccessRequest/GetArchive`, { params: { national_code: nc } }),
+          axios.get(`${apiHerasatUrl}/AccessRequest/GetList`),
+          axios.get(`${apiHerasatUrl}/AccessRequest/GetInbox`),
+          axios.get(`${apiHerasatUrl}/AccessRequest/GetArchive`),
         ])
         this.myRequests      = (mine.data?.data    || []).map(this.normalizeRow)
         this.inboxRequests   = (inbox.data?.data   || []).map(this.normalizeRow)
         this.archiveRequests = (archive.data?.data || []).map(this.normalizeArchiveRow)
+        if (this.inboxRequests.length > 0) this.activeTab = 'inbox'
       } catch {
         this.error = 'خطا در دریافت اطلاعات از سرور'
       } finally {

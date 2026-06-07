@@ -1,5 +1,34 @@
 import Vue from 'vue'
 import App from './App'
+import axios from 'axios'
+
+// ── Axios interceptors ──────────────────────────────────────────────
+axios.interceptors.request.use(config => {
+  try {
+    const user = JSON.parse(localStorage.getItem('user') || '{}')
+    if (user.token) {
+      config.headers = config.headers || {}
+      if (!config.headers['Authorization']) {
+        config.headers['Authorization'] = `Bearer ${user.token}`
+      }
+    }
+  } catch (_) {}
+  return config
+})
+
+axios.interceptors.response.use(
+  res => res,
+  err => {
+    if (err.response?.status === 401) {
+      const path = window.location.pathname
+      if (path !== '/unauthorized' && !path.startsWith('/sso')) {
+        localStorage.removeItem('user')
+        window.location.href = '/unauthorized'
+      }
+    }
+    return Promise.reject(err)
+  }
+)
 
 
 document.title = 'سامانه مدارس';

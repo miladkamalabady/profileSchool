@@ -1,66 +1,82 @@
 <?php
-header("Content-Type: application/json; charset=utf-8");
 
-// دریافت route از query string
-$route = $_GET['route'] ?? '';
+require_once __DIR__ . '/helpers.php';
+require_once __DIR__ . '/controllers/UserController.php';
+require_once __DIR__ . '/controllers/SystemController.php';
+require_once __DIR__ . '/controllers/SecurityController.php';
+require_once __DIR__ . '/controllers/AccessRequestController.php';
+require_once __DIR__ . '/controllers/AdminController.php';
 
-// یا از PATH_INFO استفاده کنید (بهتر است)
-$path = $_SERVER['PATH_INFO'] ?? $_SERVER['REQUEST_URI'] ?? '';
-if (strpos($path, '/api/') === 0) {
-    $path = substr($path, 5); // حذف '/api/'
+setCorsHeaders();
+
+$uri = strtok($_SERVER['REQUEST_URI'], '?');
+$uri = preg_replace('#^/apiherasat#', '', $uri);
+$uri = rtrim($uri, '/');
+
+try {
+    $user   = new UserController();
+    $system = new SystemController();
+    $admin  = new AdminController();
+
+    // Dynamic admin routes with :id
+    if (preg_match('#^/Admin/UpdateRole/(\d+)$#', $uri, $m)) {
+        $admin->updateRole((int)$m[1]); exit;
+    }
+    if (preg_match('#^/Admin/DeleteRole/(\d+)$#', $uri, $m)) {
+        $admin->deleteRole((int)$m[1]); exit;
+    }
+
+    switch ($uri) {
+
+        // ===== احراز هویت SSO =====
+        case '/User/SSOLogin':          $user->ssoLogin();          break;
+        case '/User/Me':               $user->me();               break;
+        case '/User/Logout':           $user->logout();           break;
+        case '/User/GetManager':       $user->getManager();       break;
+        case '/User/SetManager':       $user->setManager();       break;
+        case '/User/GetByNationalCode':$user->getByNationalCode();break;
+        case '/User/GetInfo':          $user->getInfo();          break;
+
+        // ===== سامانه‌ها و نقش‌ها =====
+        case '/System/GetList':           $system->getList();           break;
+        case '/System/GetRoles':          $system->getRoles();          break;
+        case '/System/SetManagers':       $system->setManagers();       break;
+        case '/System/GetProjectManager': $system->getProjectManager(); break;
+        case '/System/AdminGetAll':       $system->adminGetAll();       break;
+        case '/System/AdminAdd':          $system->adminAdd();          break;
+        case '/System/AdminDelete':       $system->adminDelete();       break;
+
+        // ===== مدیریت ادمین =====
+        case '/Admin/GetAllUsers':    $admin->getAllUsers();    break;
+        case '/Admin/GetAllRequests': $admin->getAllRequests(); break;
+        case '/Admin/GetAllRoles':    $admin->getAllRoles();    break;
+        case '/Admin/CreateRole':     $admin->createRole();    break;
+        case '/Admin/UpdateUserRoles':      $admin->updateUserRoles();      break;
+        case '/Admin/GetRequestDetail':    $admin->getRequestDetail();     break;
+        case '/Admin/SetProjectManager':   $admin->setProjectManager();    break;
+        case '/Admin/RemoveProjectManager':$admin->removeProjectManager(); break;
+        case '/Admin/SetSecurityOfficer':  $admin->setSecurityOfficer();   break;
+        case '/Admin/RemoveSecurityOfficer':$admin->removeSecurityOfficer();break;
+
+        // ===== مسئولین حراست =====
+        case '/Security/GetOfficer': (new SecurityController())->getOfficer(); break;
+        case '/Security/SetOfficer': (new SecurityController())->setOfficer(); break;
+
+        // ===== درخواست‌های دسترسی =====
+        case '/AccessRequest/Submit':   (new AccessRequestController())->submit();   break;
+        case '/AccessRequest/GetList':  (new AccessRequestController())->getList();  break;
+        case '/AccessRequest/GetInbox': (new AccessRequestController())->getInbox(); break;
+        case '/AccessRequest/GetById':  (new AccessRequestController())->getById();  break;
+        case '/AccessRequest/DoAction':  (new AccessRequestController())->doAction();  break;
+        case '/AccessRequest/Cancel':    (new AccessRequestController())->cancel();    break;
+        case '/AccessRequest/GetArchive':(new AccessRequestController())->getArchive();break;
+
+        default:
+            errorResponse('مسیر یافت نشد', 404);
+    }
+
+} catch (PDOException $e) {
+    errorResponse('خطای پایگاه داده: ' . $e->getMessage(), 500);
+} catch (Throwable $e) {
+    errorResponse('خطای سرور: ' . $e->getMessage(), 500);
 }
-$path = trim($path, '/');
-if (empty($route) && !empty($path)) {
-    $route = $path;
-}
-
-$method = $_SERVER['REQUEST_METHOD'];
-define('API_CALL', true);
-
-require_once 'rateLimit.php';
-$route = $_GET['route'] ?? '';
-checkRateLimit($route, 12, 60, 30);
-
-// لیست routeهای مجاز
-$allowed_routes = [
-    'AccountLogin',
-    'user-status',
-    'FinalSubmit',
-    'getstateCandid',
-    'getEXECUTIVEList',
-    'ChangeState',
-    'advertisementsSave',
-    'getAdvertisements',
-    'increaseViewAdd',
-    'deleteAdv',
-    'getConfig',
-    'getCandidsList',
-    'insertVote',
-    'getVote',
-    'createVoteToken',
-    'getInfoVote'
-];
-
-// امنیت: فقط routeهای مجاز
-if (!in_array($route, $allowed_routes)) {
-    http_response_code(404);
-    echo json_encode([
-        "status" => false,
-        "message" => "API Not Found",
-        "requested_route" => $route
-    ]);
-    exit;
-}
-
-// بارگذاری فایل مربوطه
-$file_path = __DIR__ . '/' . $route . '.php';
-if (file_exists($file_path)) {
-    require $file_path;
-} else {
-    http_response_code(404);
-    echo json_encode([
-        "status" => false,
-        "message" => "API File Not Found: " . $route
-    ]);
-}
-?>

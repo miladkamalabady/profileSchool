@@ -4,15 +4,15 @@
 
       <!-- ===== Header ===== -->
       <div class="form-header">
-        <div class="header-right">مرکز حراست وزارت آموزش و پرورش</div>
+        <div class="header-right">سامانه مدیریت درخواست‌های دسترسی وزارت آموزش و پرورش</div>
         <div class="header-left">فرم تعهد دسترسی به داریابی‌های اطلاعاتی (تجهیزات - سامانه)</div>
       </div>
 
       <!-- ===== پیش‌متن ===== -->
-      <div class="preamble-section">
+      <div class="preamble-section text-center">
         <div class="basmala">بسمه تعالی</div>
         <div class="motto">«امنیت یک فرایند است نه یک محصول»</div>
-        <p class="preamble-text">
+        <p class="preamble-text text-justify">
           با عنایت به اینکه کاربران مهم‌ترین عامل برقراری امنیت و یا بالعکس (عدم امنیت) در شبکه و سیستم‌های اطلاعاتی می‌باشند،
           لذا از شما انتظار می‌رود در راستای اهداف سازمانی خود و در جهت حفظ سرمایه‌های سازمانی کوشا باشید. شایان ذکر است
           امکانات و داریابی‌های اطلاعاتی تحویلی به شما، جزو اموال دولتی می‌باشد و هرگونه استفاده و بهره‌برداری شخصی از آن ممنوع
@@ -23,11 +23,11 @@
 
       <!-- ===== ردیف ۱: شماره، موضوع، طبقه‌بندی ===== -->
       <div class="form-row-border">
-        <div class="form-cell cell-sm">
+        <!-- <div class="form-cell cell-sm">
           <span class="cell-label">شماره فرم:</span>
           <span class="form-number">{{ form.letterNumber }}</span>
-        </div>
-        <div class="form-cell border-start">
+        </div> -->
+        <div :class="['form-cell border-start', { 'needs-fill': currentEmptyField === 'subject' }]">
           <span class="cell-label">موضوع فرم:</span>
           <label class="radio-label">
             <input type="radio" v-model="form.subject" value="hardware" /> تجهیزات سخت‌افزاری
@@ -36,8 +36,11 @@
             <input type="radio" v-model="form.subject" value="software" /> سامانه نرم‌افزاری
           </label>
         </div>
-        <div class="form-cell border-start">
+        <div :class="['form-cell border-start', { 'needs-fill': currentEmptyField === 'classificationLevel' }]">
           <span class="cell-label">سطح طبقه‌بندی:</span>
+          <label class="radio-label">
+            <input type="radio" v-model="form.classificationLevel" value="normal" /> عادی
+          </label>
           <label class="radio-label">
             <input type="radio" v-model="form.classificationLevel" value="confidential" /> محرمانه
           </label>
@@ -49,13 +52,13 @@
 
       <!-- ===== ردیف ۲: حوزه، سطح دسترسی ===== -->
       <div class="form-row-border">
-        <div class="form-cell border-start">
+        <div :class="['form-cell border-start', { 'needs-fill': currentEmptyField === 'accessZone' }]">
           <span class="cell-label">حوزه دسترسی:</span>
           <label class="radio-label"><input type="radio" v-model="form.accessZone" value="region" /> منطقه</label>
           <label class="radio-label"><input type="radio" v-model="form.accessZone" value="province" /> استان</label>
           <label class="radio-label"><input type="radio" v-model="form.accessZone" value="headquarter" /> ستاد</label>
         </div>
-        <div class="form-cell border-start">
+        <div :class="['form-cell border-start', { 'needs-fill': currentEmptyField === 'accessLevel' }]">
           <span class="cell-label">سطح دسترسی:</span>
           <label class="radio-label"><input type="radio" v-model="form.accessLevel" value="user" /> کاربر سیستم</label>
           <label class="radio-label"><input type="radio" v-model="form.accessLevel" value="admin" /> مدیر سیستم</label>
@@ -83,9 +86,9 @@
         </div>
       </div>
       <div class="form-row-border requester-row">
-        <div class="form-field-group border-start">
+        <div class="form-field-group border-start" >
           <span class="field-label">پست سازمانی:</span>
-          <span class="field-value">{{ requester.position }}</span>
+          <span class="field-value" style="white-space: nowrap;overflow: auto;">{{ requester.position }}</span>
         </div>
         <div class="form-field-group border-start">
           <span class="field-label">استان:</span>
@@ -105,23 +108,23 @@
 
       <!-- سامانه -->
       <div class="form-row-border system-fields-row">
-        <div class="form-field-group border-start">
+        <div :class="['form-field-group border-start', { 'needs-fill': currentEmptyField === 'systemCode' }]">
           <label class="field-label">عنوان سامانه:</label>
           <div class="select-wrap">
             <select
               class="field-select"
               v-model="form.systemCode"
-              :disabled="loadingSystems"
+              :disabled="loadingSystems || !form.subject"
               @change="onSystemChange"
             >
-              <option value="">{{ loadingSystems ? 'در حال بارگذاری...' : 'انتخاب کنید' }}</option>
-              <option v-for="sys in systems" :key="sys.code" :value="sys.code">
+              <option value="">{{ !form.subject ? 'ابتدا موضوع فرم را انتخاب کنید' : loadingSystems ? 'در حال بارگذاری...' : 'انتخاب کنید' }}</option>
+              <option v-for="sys in filteredSystems" :key="sys.code" :value="sys.code">
                 {{ sys.name }}
               </option>
             </select>
           </div>
         </div>
-        <div class="form-field-group">
+        <div :class="['form-field-group', { 'needs-fill': currentEmptyField === 'accessRole' }]">
           <label class="field-label">نقش دسترسی:</label>
           <div class="select-wrap">
             <select
@@ -181,7 +184,28 @@
         <div class="form-field-group border-start">
           <span class="field-label">نام مدیر:</span>
           <span class="field-value text-muted" v-if="loadingManager">در حال دریافت...</span>
-          <span class="field-value" v-else>{{ managerFullName || '—' }}</span>
+          <template v-else-if="managerNotFound">
+            <span class="manager-not-found-txt">شناسایی نشد —</span>
+            <input
+              type="text"
+              :class="['field-input', 'manager-nc-input', { 'manager-nc-invalid': managerNcError }]"
+              v-model="managerNcInput"
+              placeholder="کدملی مدیر را وارد کنید"
+              maxlength="10"
+              :disabled="managerLookingUp"
+              @keyup.enter="confirmManagerNc"
+              @input="managerNcError = ''"
+            />
+            <button type="button" class="manager-confirm-btn" @click="confirmManagerNc"
+              :disabled="managerNcInput.trim().length < 10 || managerLookingUp">
+              {{ managerLookingUp ? '...' : 'تأیید' }}
+            </button>
+            <span v-if="managerNcError" class="manager-nc-error-txt">{{ managerNcError }}</span>
+          </template>
+          <template v-else>
+            <span class="field-value">{{ managerFullName || '—' }}</span>
+            <span v-if="managerIsManual" class="manager-manual-badge">ورود دستی</span>
+          </template>
         </div>
         <div class="form-field-group">
           <span class="field-label">پست سازمانی:</span>
@@ -194,7 +218,7 @@
         <p>- به منظور ایجاد دسترسی برای بالاترین مقام واحد سازمانی، امضای بالاترین مقام حراست در بخش تأیید کننده لازم می‌باشد.</p>
         <p>- به منظور ایجاد دسترسی برای مسئول حراست، امضای بالاترین مقام مجاز حراست در بخش تأیید کننده لازم می‌باشد.</p>
         <p>- به منظور ایجاد دسترسی برای دیگر کاربران، امضای مسئول حراست در بخش تأیید کننده کافی می‌باشد.</p>
-        <p class="footer-end">«این فرم در دو نسخه با امضاء زنده تهیه و یک نسخه در فناوری و یک نسخه در حراست نگهداری شود.»</p>
+        <!-- <p class="footer-end">«این فرم در دو نسخه با امضاء زنده تهیه و یک نسخه در فناوری و یک نسخه در حراست نگهداری شود.»</p> -->
       </div>
 
       <!-- ===== دکمه‌ها ===== -->
@@ -278,6 +302,11 @@ export default {
       managernational_id: '',
       managerPosition: '',
       loadingManager: false,
+      managerNotFound: false,
+      managerNcInput: '',
+      managerNcError: '',
+      managerLookingUp: false,
+      managerIsManual: false,
       submitting: false,
       resultMessage: '',
       resultSuccess: false,
@@ -297,15 +326,21 @@ export default {
         mobile:        u.mobile        || u.Mobile                      || '',
       }
     },
+    filteredSystems() {
+      if (!this.form.subject) return this.systems
+      return this.systems.filter(s => !s.type || s.type === this.form.subject)
+    },
+    currentEmptyField() {
+      if (!this.form.subject)              return 'subject'
+      if (!this.form.classificationLevel)  return 'classificationLevel'
+      if (!this.form.accessZone)           return 'accessZone'
+      if (!this.form.accessLevel)          return 'accessLevel'
+      if (!this.form.systemCode)           return 'systemCode'
+      if (!this.form.accessRole)           return 'accessRole'
+      return null
+    },
     isFormValid() {
-      return (
-        !!this.form.subject &&
-        !!this.form.classificationLevel &&
-        !!this.form.accessZone &&
-        !!this.form.accessLevel &&
-        !!this.form.systemCode &&
-        !!this.form.accessRole
-      )
+      return this.currentEmptyField === null
     },
   },
   async mounted() {
@@ -318,11 +353,25 @@ export default {
     currentUser: {
       immediate: true,
       handler(val) {
-        if (val && !this.managerFullName) {
-          this.loadManager()
+        if (val) {
+          if (!this.managerFullName) this.loadManager()
+          if (!this.form.username) {
+            this.form.username = val.nationalCode || val.national_code || ''
+          }
         }
       }
-    }
+    },
+    'form.subject'(newVal, oldVal) {
+      if (newVal !== oldVal && this.form.systemCode) {
+        const still = this.filteredSystems.find(s => s.code === this.form.systemCode)
+        if (!still) {
+          this.form.systemCode  = ''
+          this.form.systemTitle = ''
+          this.form.accessRole  = ''
+          this.roles = []
+        }
+      }
+    },
   },
   methods: {
     async loadSystems() {
@@ -362,21 +411,50 @@ export default {
     async loadManager() {
       const nc = this.requester.nationalCode
       if (!nc) return
-      this.loadingManager = true
+      this.loadingManager  = true
+      this.managerNotFound = false
+      this.managerIsManual = false
       try {
         const res = await axios.get(`${apiHerasatUrl}/User/GetManager`, {
           params: { national_code: nc }
         })
-        
         if (res.data?.status && res.data.manager) {
           this.managerFullName    = res.data.manager.full_name
           this.managernational_id = res.data.manager.national_code
           this.managerPosition    = res.data.manager.position
+        } else {
+          this.managerNotFound = true
         }
       } catch {
-        // اگر API در دسترس نبود نمایش — می‌ماند
+        this.managerNotFound = true
       } finally {
         this.loadingManager = false
+      }
+    },
+
+    async confirmManagerNc() {
+      const nc = this.managerNcInput.trim()
+      if (!nc || nc.length < 10) return
+      this.managerNcError   = ''
+      this.managerLookingUp = true
+      try {
+        const res = await axios.get(`${apiHerasatUrl}/User/GetInfo`, {
+          params: { national_code: nc }
+        })
+        if (res.data?.status && res.data.user) {
+          const u = res.data.user
+          this.managernational_id = nc
+          this.managerFullName    = u.full_name || ''
+          this.managerPosition    = u.position  || ''
+          this.managerIsManual    = true
+          this.managerNotFound    = false
+        } else {
+          this.managerNcError = 'کاربری با این کدملی در سیستم یافت نشد'
+        }
+      } catch {
+        this.managerNcError = 'کاربری با این کدملی در سیستم یافت نشد'
+      } finally {
+        this.managerLookingUp = false
       }
     },
 
@@ -397,7 +475,6 @@ export default {
           access_role:              this.form.accessRole,
           entry_gateway:            this.form.entryGateway,
           username:                 this.form.username,
-          requester_national_code:  this.requester.nationalCode,
           requester_full_name:      this.requester.fullName,
           requester_personnel_code: this.requester.personnelCode,
           requester_position:       this.requester.position,
@@ -407,10 +484,12 @@ export default {
           manager_national_code:    this.managernational_id,
           manager_full_name:        this.managerFullName,
           manager_position:         this.managerPosition,
+          manager_is_manual:        this.managerIsManual,
         })
         if (res.data?.status) {
           this.resultSuccess = true
           this.resultMessage = `درخواست با شماره ${res.data.letter_number} ثبت شد و به کارتابل مدیر بالادستی ارسال گردید.`
+          setTimeout(() => this.$router.push({ name: 'accessRequestList' }), 1000)
         } else {
           throw new Error(res.data?.message || 'خطای سرور')
         }
@@ -435,7 +514,7 @@ export default {
 .access-form-page {
   background: #fff;
   border: 2px solid #333;
-  max-width: 900px;
+  max-width: 1200px;
   margin: 0 auto;
   font-size: 13px;
   color: #111;
@@ -627,6 +706,47 @@ export default {
 }
 .result-msg.success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
 .result-msg.error   { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+
+/* ===== ورود دستی مدیر ===== */
+.manager-not-found-txt { color: #dc2626; font-size: 12px; white-space: nowrap; flex-shrink: 0; }
+.manager-nc-input { max-width: 150px; }
+.manager-confirm-btn {
+  padding: 3px 10px;
+  background: #0055a5;
+  color: #fff;
+  border: none;
+  border-radius: 4px;
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.manager-confirm-btn:disabled { background: #aaa; cursor: not-allowed; }
+.manager-confirm-btn:hover:not(:disabled) { background: #003d7a; }
+.manager-nc-invalid { border-bottom-color: #dc2626 !important; }
+.manager-nc-error-txt { color: #dc2626; font-size: 11px; white-space: nowrap; flex-shrink: 0; }
+.manager-manual-badge {
+  font-size: 10px;
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fcd34d;
+  border-radius: 4px;
+  padding: 2px 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* ===== هایلایت بخش جاری ===== */
+.needs-fill {
+  background: #fffbea;
+  border-right: 3px solid #f59e0b !important;
+  transition: background 0.3s, border 0.3s;
+}
+.needs-fill .cell-label,
+.needs-fill .field-label {
+  color: #b45309;
+}
 
 @media print {
   .submit-section { display: none; }
