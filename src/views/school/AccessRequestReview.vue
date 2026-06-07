@@ -1,190 +1,215 @@
 <template>
-  <div class="review-wrapper" dir="rtl">
-    <div class="review-page">
+  <div :class="['hs-shell', { dark: darkMode }]" dir="rtl">
+    <div class="hs-container">
 
       <!-- ===== Header ===== -->
-      <div class="form-header">
-        <div class="header-right">مرکز حراست وزارت آموزش و پرورش</div>
-        <div class="header-left">
-          <button class="back-btn" @click="$router.push({ name: 'accessRequestList' })">← بازگشت</button>
-          بررسی درخواست دسترسی
+      <header class="hs-header">
+        <div class="hs-brand">
+          <div class="hs-logo-box">ح</div>
+          <div class="hs-brand-text">
+            <span class="hs-brand-title">مرکز حراست</span>
+            <span class="hs-brand-sub">وزارت آموزش و پرورش</span>
+          </div>
         </div>
-      </div>
+        <div class="hs-header-actions">
+          <button class="hs-dark-toggle" @click="toggleDark" :title="darkMode ? 'حالت روشن' : 'حالت تاریک'">
+            {{ darkMode ? '☀' : '🌙' }}
+          </button>
+          <button class="hs-back-btn" @click="$router.push({ name: 'accessRequestList' })">
+            ← بازگشت به لیست
+          </button>
+        </div>
+      </header>
 
-      <!-- ===== بارگذاری / خطا ===== -->
-      <div v-if="loading" class="empty-state">در حال بارگذاری...</div>
-      <div v-else-if="loadError" class="empty-state load-error">{{ loadError }}</div>
+      <!-- بارگذاری / خطا -->
+      <div v-if="loading" class="hs-state-card">
+        <div class="hs-spinner"></div>
+        <p>در حال بارگذاری...</p>
+      </div>
+      <div v-else-if="loadError" class="hs-state-card hs-error">⚠ {{ loadError }}</div>
 
       <template v-if="!loading && !loadError">
 
-      <!-- ===== نوار وضعیت ===== -->
-      <div class="stepper">
-        <div
-          v-for="(step, i) in steps"
-          :key="i"
-          :class="['step-item', { active: currentStep === i, done: currentStep > i, rejected: isRejected && currentStep === i }]"
-        >
-          <div class="step-circle">{{ i + 1 }}</div>
-          <div class="step-label">{{ step }}</div>
-          <div class="step-line" v-if="i < steps.length - 1"></div>
-        </div>
-      </div>
-
-      <!-- ===== وضعیت نهایی ===== -->
-      <div v-if="finalStatus" :class="['final-status', finalStatus]">
-        <span v-if="finalStatus === 'approved'">✓ درخواست تأیید و مختومه شد</span>
-        <span v-if="finalStatus === 'rejected'">✗ درخواست رد شد</span>
-        <span v-if="finalStatus === 'returned'">↩ درخواست بازگردانده شد</span>
-        <span v-if="finalStatus === 'cancelled'">✕ درخواست لغو شد</span>
-      </div>
-
-      <!-- ===== اطلاعات درخواست ===== -->
-      <div class="section-title">مشخصات درخواست</div>
-      <div class="info-grid">
-        <div class="info-row">
-          <div class="info-cell">
-            <span class="info-label">نام و نام خانوادگی:</span>
-            <span class="info-val">{{ request.fullName }}</span>
+        <!-- ===== Stepper ===== -->
+        <div class="hs-card hs-stepper-card">
+          <div class="hs-stepper">
+            <div
+              v-for="(step, i) in steps"
+              :key="i"
+              :class="['hs-step', {
+                done:     currentStep > i || finalStatus === 'approved',
+                active:   currentStep === i && !finalStatus,
+                rejected: finalStatus === 'rejected' && currentStep === i,
+              }]"
+            >
+              <div class="hs-step-connector" v-if="i > 0"></div>
+              <div class="hs-step-circle">
+                <span v-if="currentStep > i || finalStatus === 'approved'">✓</span>
+                <span v-else-if="finalStatus === 'rejected' && currentStep === i">✗</span>
+                <span v-else>{{ i + 1 }}</span>
+              </div>
+              <div class="hs-step-label">{{ step }}</div>
+            </div>
           </div>
-          <div class="info-cell">
-            <span class="info-label">کد ملی:</span>
-            <span class="info-val">{{ request.nationalCode }}</span>
-          </div>
-          <div class="info-cell">
-            <span class="info-label">شماره همراه:</span>
-            <span class="info-val">{{ request.mobile }}</span>
-          </div>
-        </div>
-        <div class="info-row">
-          <div class="info-cell">
-            <span class="info-label">موضوع فرم:</span>
-            <span class="info-val">{{ subjectLabel }}</span>
-          </div>
-          <div class="info-cell">
-            <span class="info-label">سطح طبقه‌بندی:</span>
-            <span class="info-val">{{ classificationLabel }}</span>
-          </div>
-          <div class="info-cell">
-            <span class="info-label">حوزه دسترسی:</span>
-            <span class="info-val">{{ zoneLabel }}</span>
-          </div>
-        </div>
-        <div class="info-row">
-          <div class="info-cell">
-            <span class="info-label">سطح دسترسی:</span>
-            <span class="info-val">{{ accessLevelLabel }}</span>
-          </div>
-          <div class="info-cell">
-            <span class="info-label">عنوان سامانه:</span>
-            <span class="info-val">{{ request.systemTitle }}</span>
-          </div>
-          <div class="info-cell">
-            <span class="info-label">نقش دسترسی:</span>
-            <span class="info-val">{{ request.accessRole }}</span>
-          </div>
-        </div>
-        <div class="info-row">
-          <div class="info-cell">
-            <span class="info-label">درگاه ورود:</span>
-            <span class="info-val">{{ request.entryGateway }}</span>
-          </div>
-          <div class="info-cell">
-            <span class="info-label">نام کاربری:</span>
-            <span class="info-val">{{ request.username }}</span>
-          </div>
-          <div class="info-cell">
-            <span class="info-label">شماره نامه:</span>
-            <span class="info-val">{{ request.letterNumber }}</span>
-          </div>
-        </div>
-        <div class="info-row">
-          <div class="info-cell">
-            <span class="info-label">تاریخ نامه:</span>
-            <span class="info-val">{{ request.letterDate }}</span>
-          </div>
-          <div class="info-cell">
-            <span class="info-label">صادره از واحد:</span>
-            <span class="info-val">{{ request.issuingUnit }}</span>
-          </div>
-          <div class="info-cell"></div>
-        </div>
-      </div>
-
-      <!-- ===== تاریخچه اقدامات ===== -->
-      <div class="section-title">تاریخچه بررسی</div>
-      <div class="history-list">
-        <div v-if="history.length === 0" class="no-history">هنوز اقدامی انجام نشده</div>
-        <div v-for="(item, i) in history" :key="i" :class="['history-item', item.action]">
-          <div class="history-header">
-            <span class="history-role">{{ item.roleName }}</span>
-            <span class="history-name">{{ item.name }}</span>
-            <span :class="['history-badge', item.action]">{{ actionLabel(item.action) }}</span>
-            <span class="history-date">{{ item.date }}</span>
-          </div>
-          <div v-if="item.comment" class="history-comment">{{ item.comment }}</div>
-        </div>
-      </div>
-
-      <!-- ===== پنل لغو توسط درخواست‌دهنده ===== -->
-      <div v-if="!finalStatus && isRequester && currentStep === 0" class="action-panel">
-        <div class="section-title">لغو درخواست</div>
-        <div class="cancel-note">قبل از تأیید مدیر بالادستی می‌توانید درخواست را لغو کنید.</div>
-        <div class="action-buttons">
-          <button class="btn-cancel" @click="cancelRequest" :disabled="processing">
-            <span v-if="processing && pendingAction === 'cancel'">در حال پردازش...</span>
-            <span v-else>✕ لغو درخواست</span>
-          </button>
-        </div>
-        <div v-if="actionMessage" :class="['action-result', actionSuccess ? 'success' : 'error']">
-          {{ actionMessage }}
-        </div>
-      </div>
-
-      <!-- ===== پنل اقدام مدیر ===== -->
-      <div v-if="!finalStatus && isCurrentApprover" class="action-panel">
-        <div class="section-title">اقدام {{ steps[currentStep] }}</div>
-        <div class="current-approver">
-          <span class="info-label">{{ steps[currentStep] }}:</span>
-          <span class="info-val">{{ currentApprover.name }} ({{ currentApprover.nationalCode }})</span>
         </div>
 
-        <div class="comment-area">
-          <label class="field-label">توضیحات (اختیاری):</label>
-          <textarea
-            class="comment-input"
-            v-model="actionComment"
-            rows="3"
-            placeholder="در صورت نیاز توضیحات خود را وارد کنید..."
-          ></textarea>
+        <!-- ===== وضعیت نهایی ===== -->
+        <div v-if="finalStatus" :class="['hs-final-banner', finalStatus]">
+          <span v-if="finalStatus === 'approved'">✓ درخواست تأیید نهایی و مختومه شد</span>
+          <span v-if="finalStatus === 'rejected'">✗ درخواست رد شد</span>
+          <span v-if="finalStatus === 'returned'">↩ درخواست بازگردانده شد</span>
+          <span v-if="finalStatus === 'cancelled'">✕ درخواست لغو شد</span>
         </div>
 
-        <div class="action-buttons">
-          <button class="btn-approve" @click="doAction('approved')" :disabled="processing">
-            <span v-if="processing && pendingAction === 'approved'">در حال پردازش...</span>
-            <span v-else>✓ تأیید</span>
-          </button>
-          <button class="btn-return" @click="doAction('returned')" :disabled="processing">
-            <span v-if="processing && pendingAction === 'returned'">در حال پردازش...</span>
-            <span v-else>↩ بازگشت</span>
-          </button>
-          <button class="btn-reject" @click="doAction('rejected')" :disabled="processing">
-            <span v-if="processing && pendingAction === 'rejected'">در حال پردازش...</span>
-            <span v-else>✗ رد درخواست</span>
-          </button>
+        <!-- ===== اطلاعات درخواست ===== -->
+        <div class="hs-card">
+          <div class="hs-section-head">مشخصات درخواست</div>
+          <div class="hs-info-grid">
+            <div class="hs-info-item">
+              <span class="hs-info-label">نام و نام خانوادگی</span>
+              <span class="hs-info-val">{{ request.fullName }}</span>
+            </div>
+            <div class="hs-info-item">
+              <span class="hs-info-label">کد ملی</span>
+              <span class="hs-info-val">{{ request.nationalCode }}</span>
+            </div>
+            <div class="hs-info-item">
+              <span class="hs-info-label">شماره همراه</span>
+              <span class="hs-info-val">{{ request.mobile }}</span>
+            </div>
+            <div class="hs-info-item">
+              <span class="hs-info-label">موضوع فرم</span>
+              <span class="hs-info-val">{{ subjectLabel }}</span>
+            </div>
+            <div class="hs-info-item">
+              <span class="hs-info-label">سطح طبقه‌بندی</span>
+              <span class="hs-info-val">{{ classificationLabel }}</span>
+            </div>
+            <div class="hs-info-item">
+              <span class="hs-info-label">حوزه دسترسی</span>
+              <span class="hs-info-val">{{ zoneLabel }}</span>
+            </div>
+            <div class="hs-info-item">
+              <span class="hs-info-label">سطح دسترسی</span>
+              <span class="hs-info-val">{{ accessLevelLabel }}</span>
+            </div>
+            <div class="hs-info-item">
+              <span class="hs-info-label">عنوان سامانه</span>
+              <span class="hs-info-val">{{ request.systemTitle }}</span>
+            </div>
+            <div class="hs-info-item">
+              <span class="hs-info-label">نقش دسترسی</span>
+              <span class="hs-info-val">{{ request.accessRole }}</span>
+            </div>
+            <div class="hs-info-item">
+              <span class="hs-info-label">درگاه ورود</span>
+              <span class="hs-info-val">{{ request.entryGateway }}</span>
+            </div>
+            <div class="hs-info-item">
+              <span class="hs-info-label">نام کاربری</span>
+              <span class="hs-info-val">{{ request.username }}</span>
+            </div>
+            <div class="hs-info-item">
+              <span class="hs-info-label">شماره نامه</span>
+              <span class="hs-info-val">{{ request.letterNumber }}</span>
+            </div>
+            <div class="hs-info-item">
+              <span class="hs-info-label">تاریخ نامه</span>
+              <span class="hs-info-val">{{ request.letterDate }}</span>
+            </div>
+            <div class="hs-info-item">
+              <span class="hs-info-label">صادره از واحد</span>
+              <span class="hs-info-val">{{ request.issuingUnit }}</span>
+            </div>
+          </div>
         </div>
 
-        <div v-if="actionMessage" :class="['action-result', actionSuccess ? 'success' : 'error']">
-          {{ actionMessage }}
+        <!-- ===== تاریخچه بررسی ===== -->
+        <div class="hs-card">
+          <div class="hs-section-head">تاریخچه بررسی</div>
+          <div class="hs-history">
+            <div v-if="history.length === 0" class="hs-no-history">
+              هنوز اقدامی انجام نشده است.
+            </div>
+            <div
+              v-for="(item, i) in history"
+              :key="i"
+              :class="['hs-history-item', item.action]"
+            >
+              <div class="hs-history-side"></div>
+              <div class="hs-history-body">
+                <div class="hs-history-top">
+                  <span class="hs-history-role">{{ item.roleName }}</span>
+                  <span class="hs-history-sep">·</span>
+                  <span class="hs-history-name">{{ item.name }}</span>
+                  <span :class="['hs-history-badge', item.action]">{{ actionLabel(item.action) }}</span>
+                  <span class="hs-history-date">{{ item.date }}</span>
+                </div>
+                <div v-if="item.comment" class="hs-history-comment">{{ item.comment }}</div>
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
 
-      <!-- ===== پیام انتظار برای سایر کاربران ===== -->
-      <div v-if="!finalStatus && !isCurrentApprover && !isRequester" class="waiting-panel">
-        در انتظار اقدام {{ steps[currentStep] }} ({{ currentApprover.name || 'تعریف نشده' }})
-      </div>
+        <!-- ===== پنل لغو (درخواست‌دهنده) ===== -->
+        <div v-if="!finalStatus && isRequester && currentStep === 0" class="hs-card hs-action-card cancel-card">
+          <div class="hs-section-head">لغو درخواست</div>
+          <p class="hs-cancel-note">قبل از تأیید مدیر بالادستی می‌توانید درخواست را لغو کنید.</p>
+          <div class="hs-action-buttons">
+            <button class="hs-btn hs-btn-cancel" @click="cancelRequest" :disabled="processing">
+              <span v-if="processing && pendingAction === 'cancel'">در حال پردازش...</span>
+              <span v-else>✕ لغو درخواست</span>
+            </button>
+          </div>
+          <div v-if="actionMessage" :class="['hs-action-result', actionSuccess ? 'success' : 'error']">
+            {{ actionMessage }}
+          </div>
+        </div>
 
-      </template><!-- end v-if="!loading && !loadError" -->
+        <!-- ===== پنل اقدام مدیر ===== -->
+        <div v-if="!finalStatus && isCurrentApprover" class="hs-card hs-action-card">
+          <div class="hs-section-head">اقدام {{ steps[currentStep] }}</div>
+          <div class="hs-approver-row">
+            <span class="hs-info-label">تأییدکننده:</span>
+            <span class="hs-approver-name">{{ currentApprover.name }}</span>
+            <span class="hs-approver-nc">({{ currentApprover.nationalCode }})</span>
+          </div>
+          <div class="hs-comment-area">
+            <label class="hs-field-label">توضیحات (اختیاری)</label>
+            <textarea
+              class="hs-comment-input"
+              v-model="actionComment"
+              rows="3"
+              placeholder="در صورت نیاز توضیحات خود را وارد کنید..."
+            ></textarea>
+          </div>
+          <div class="hs-action-buttons">
+            <button class="hs-btn hs-btn-approve" @click="doAction('approved')" :disabled="processing">
+              <span v-if="processing && pendingAction === 'approved'">در حال پردازش...</span>
+              <span v-else>✓ تأیید</span>
+            </button>
+            <button class="hs-btn hs-btn-return" @click="doAction('returned')" :disabled="processing">
+              <span v-if="processing && pendingAction === 'returned'">در حال پردازش...</span>
+              <span v-else>↩ بازگشت</span>
+            </button>
+            <button class="hs-btn hs-btn-reject" @click="doAction('rejected')" :disabled="processing">
+              <span v-if="processing && pendingAction === 'rejected'">در حال پردازش...</span>
+              <span v-else>✗ رد درخواست</span>
+            </button>
+          </div>
+          <div v-if="actionMessage" :class="['hs-action-result', actionSuccess ? 'success' : 'error']">
+            {{ actionMessage }}
+          </div>
+        </div>
 
+        <!-- ===== پیام انتظار ===== -->
+        <div v-if="!finalStatus && !isCurrentApprover && !isRequester" class="hs-card hs-waiting">
+          <span class="hs-waiting-icon">⏳</span>
+          در انتظار اقدام {{ steps[currentStep] }}
+          <span v-if="currentApprover.name"> ({{ currentApprover.name }})</span>
+        </div>
+
+      </template>
     </div>
   </div>
 </template>
@@ -218,16 +243,17 @@ export default {
   name: 'AccessRequestReview',
   data() {
     return {
-      loading:      true,
-      loadError:    '',
-      steps:        ['مدیر بالادستی', 'مدیر پروژه', 'مسئول حراست'],
-      currentStep:  0,
-      finalStatus:  null,
-      request:      {},
-      approvers:    [null, null, null],
-      history:      [],
+      darkMode:      false,
+      loading:       true,
+      loadError:     '',
+      steps:         ['مدیر بالادستی', 'مدیر پروژه', 'مسئول حراست'],
+      currentStep:   0,
+      finalStatus:   null,
+      request:       {},
+      approvers:     [null, null, null],
+      history:       [],
       actionComment: '',
-      processing:   false,
+      processing:    false,
       pendingAction: null,
       actionMessage: '',
       actionSuccess: false,
@@ -239,31 +265,29 @@ export default {
       const u = this.currentUser || {}
       return u.nationalCode || u.national_code || ''
     },
-    currentApprover() { return this.approvers[this.currentStep] || {} },
-    isRejected()      { return this.finalStatus === 'rejected' },
-    isRequester()     { return !!this.myNationalCode && this.myNationalCode === this.request.nationalCode },
-    isCurrentApprover() {
+    currentApprover()    { return this.approvers[this.currentStep] || {} },
+    isRequester()        { return !!this.myNationalCode && this.myNationalCode === this.request.nationalCode },
+    isCurrentApprover()  {
       const nc = this.currentApprover.nationalCode
       return !!nc && nc === this.myNationalCode
     },
-    subjectLabel() {
-      return this.request.subject === 'hardware' ? 'تجهیزات سخت‌افزاری' : 'سامانه نرم‌افزاری'
-    },
-    classificationLabel() {
-      return this.request.classificationLevel === 'confidential' ? 'محرمانه' : 'خیلی‌محرمانه'
-    },
+    subjectLabel()       { return this.request.subject === 'hardware' ? 'تجهیزات سخت‌افزاری' : 'سامانه نرم‌افزاری' },
+    classificationLabel(){ return this.request.classificationLevel === 'confidential' ? 'محرمانه' : 'خیلی‌محرمانه' },
     zoneLabel() {
       const map = { region: 'منطقه', province: 'استان', headquarter: 'ستاد' }
       return map[this.request.accessZone] || ''
     },
-    accessLevelLabel() {
-      return this.request.accessLevel === 'user' ? 'کاربر سیستم' : 'مدیر سیستم'
-    },
+    accessLevelLabel()   { return this.request.accessLevel === 'user' ? 'کاربر سیستم' : 'مدیر سیستم' },
   },
-  async mounted() {
-    await this.loadRequest()
+  mounted() {
+    this.darkMode = localStorage.getItem('hs-dark') === '1'
+    this.loadRequest()
   },
   methods: {
+    toggleDark() {
+      this.darkMode = !this.darkMode
+      localStorage.setItem('hs-dark', this.darkMode ? '1' : '0')
+    },
     async loadRequest() {
       this.loading   = true
       this.loadError = ''
@@ -295,7 +319,6 @@ export default {
         this.currentStep = Number(d.current_step)
         this.finalStatus = d.status !== 'pending' ? d.status : null
 
-        // تاریخچه
         this.history = (res.data.history || []).map(h => ({
           roleName: h.role_name,
           name:     h.approver_name,
@@ -304,7 +327,6 @@ export default {
           date:     g2j(h.created_at),
         }))
 
-        // approver مرحله جاری
         if (!this.finalStatus) {
           await this.loadApproverForStep(this.currentStep)
         }
@@ -362,16 +384,14 @@ export default {
           approver_name:          approver.name         || '',
           comment:                this.actionComment,
         })
-
         if (!res.data?.status) throw new Error(res.data?.message || 'خطای سرور')
 
-        // افزودن به تاریخچه محلی
         this.history.push({
           roleName: this.steps[this.currentStep],
           name:     approver.name || '—',
           action,
           comment:  this.actionComment,
-          date:     new Date().toISOString().slice(0, 10),
+          date:     g2j(new Date().toISOString()),
         })
 
         const newStep   = res.data.current_step
@@ -379,22 +399,17 @@ export default {
 
         if (newStatus !== 'pending') {
           this.finalStatus  = newStatus
+          this.actionSuccess = newStatus === 'approved'
           this.actionMessage = newStatus === 'approved'
             ? 'درخواست تأیید نهایی و مختومه شد.'
-            : newStatus === 'rejected'
-              ? 'درخواست رد شد.'
-              : 'درخواست بازگردانده شد.'
-          this.actionSuccess = newStatus === 'approved'
+            : newStatus === 'rejected' ? 'درخواست رد شد.' : 'درخواست بازگردانده شد.'
         } else {
           await this.loadApproverForStep(newStep)
           const next = this.approvers[newStep]
-          if (action === 'approved') {
-            this.actionMessage = `درخواست به کارتابل ${this.steps[newStep]} (${next?.name || '—'}) ارسال شد.`
-            this.actionSuccess  = true
-          } else {
-            this.actionMessage = `درخواست به ${this.steps[newStep]} بازگردانده شد.`
-            this.actionSuccess  = false
-          }
+          this.actionSuccess  = action === 'approved'
+          this.actionMessage  = action === 'approved'
+            ? `درخواست به کارتابل ${this.steps[newStep]} (${next?.name || '—'}) ارسال شد.`
+            : `درخواست به ${this.steps[newStep]} بازگردانده شد.`
           this.currentStep = newStep
         }
       } catch (e) {
@@ -413,7 +428,7 @@ export default {
       this.actionMessage = ''
       try {
         const res = await axios.post(`${apiHerasatUrl}/AccessRequest/Cancel`, {
-          id:                     this.request.id,
+          id:                      this.request.id,
           requester_national_code: this.myNationalCode,
         })
         if (!res.data?.status) throw new Error(res.data?.message || 'خطای سرور')
@@ -438,274 +453,406 @@ export default {
 </script>
 
 <style scoped>
-.review-wrapper {
-  background: #f5f5f5;
-  min-height: 100vh;
-  padding: 20px;
+/* ===== CSS Variables ===== */
+.hs-shell {
+  --bg:        #eef2f7;
+  --card:      #ffffff;
+  --header-a:  #1a237e;
+  --header-b:  #283593;
+  --primary:   #1565c0;
+  --primary-h: #0d47a1;
+  --accent:    #2196f3;
+  --text:      #1a1a2e;
+  --text-2:    #475569;
+  --text-3:    #94a3b8;
+  --border:    #e2e8f0;
+  --th-bg:     #f1f5f9;
+  --shadow:    0 4px 24px rgba(0,0,0,0.08);
+  --shadow-sm: 0 2px 8px rgba(0,0,0,0.06);
+  --radius:    12px;
   font-family: 'IRANSans', 'Tahoma', sans-serif;
+  min-height: 100vh;
+  background: var(--bg);
+  padding: 24px 16px;
+  transition: background 0.3s;
 }
-.review-page {
-  background: #fff;
-  border: 2px solid #333;
-  max-width: 900px;
-  margin: 0 auto;
-  font-size: 13px;
-  color: #111;
+.hs-shell.dark {
+  --bg:        #0f172a;
+  --card:      #1e293b;
+  --header-a:  #0d1117;
+  --header-b:  #161d2d;
+  --primary:   #3b82f6;
+  --primary-h: #2563eb;
+  --accent:    #60a5fa;
+  --text:      #f1f5f9;
+  --text-2:    #94a3b8;
+  --text-3:    #64748b;
+  --border:    #334155;
+  --th-bg:     #162032;
+  --shadow:    0 4px 24px rgba(0,0,0,0.35);
+  --shadow-sm: 0 2px 8px rgba(0,0,0,0.25);
 }
 
-.empty-state  { text-align: center; color: #888; padding: 40px 0; font-size: 13px; }
-.load-error   { color: #721c24; }
+.hs-container {
+  max-width: 880px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
 
 /* ===== Header ===== */
-.form-header {
+.hs-header {
+  background: linear-gradient(135deg, var(--header-a), var(--header-b));
+  border-radius: var(--radius);
+  padding: 16px 20px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 2px solid #333;
-  padding: 8px 14px;
-  background: #f0f0f0;
+  box-shadow: var(--shadow);
 }
-.header-right, .header-left {
-  font-weight: bold;
-  font-size: 13px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.hs-brand { display: flex; align-items: center; gap: 12px; }
+.hs-logo-box {
+  width: 44px; height: 44px;
+  background: rgba(255,255,255,0.15);
+  border: 2px solid rgba(255,255,255,0.3);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px; font-weight: bold; color: #fff;
 }
-.back-btn {
-  background: #fff;
-  color: #0055a5;
-  border: 1px solid #0055a5;
-  padding: 4px 12px;
-  font-size: 12px;
-  font-family: inherit;
-  border-radius: 4px;
+.hs-brand-text { display: flex; flex-direction: column; }
+.hs-brand-title { font-size: 16px; font-weight: bold; color: #fff; }
+.hs-brand-sub   { font-size: 11px; color: rgba(255,255,255,0.7); margin-top: 2px; }
+
+.hs-header-actions { display: flex; align-items: center; gap: 10px; }
+.hs-dark-toggle {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.15);
+  border: 1px solid rgba(255,255,255,0.3);
+  color: #fff; font-size: 16px;
   cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: background 0.2s;
 }
-.back-btn:hover { background: #e8f0ff; }
+.hs-dark-toggle:hover { background: rgba(255,255,255,0.25); }
+.hs-back-btn {
+  background: rgba(255,255,255,0.18);
+  border: 1px solid rgba(255,255,255,0.4);
+  color: #fff;
+  padding: 7px 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-family: inherit;
+  cursor: pointer;
+  font-weight: 500;
+  transition: background 0.2s;
+}
+.hs-back-btn:hover { background: rgba(255,255,255,0.28); }
+
+/* ===== Loading state ===== */
+.hs-state-card {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 48px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-2);
+  box-shadow: var(--shadow-sm);
+}
+.hs-spinner {
+  width: 32px; height: 32px;
+  border: 3px solid var(--border);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.hs-error { color: #ef4444; }
+
+/* ===== Card ===== */
+.hs-card {
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+/* ===== Section Head ===== */
+.hs-section-head {
+  background: var(--th-bg);
+  border-bottom: 1px solid var(--border);
+  padding: 10px 18px;
+  font-size: 13px;
+  font-weight: bold;
+  color: var(--text);
+  letter-spacing: 0.01em;
+}
 
 /* ===== Stepper ===== */
-.stepper {
+.hs-stepper-card { padding: 20px 24px; }
+.hs-stepper {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
-  padding: 16px 20px 10px;
-  border-bottom: 1px solid #ddd;
-  gap: 0;
 }
-.step-item {
+.hs-step {
   display: flex;
   flex-direction: column;
   align-items: center;
   position: relative;
   flex: 1;
 }
-.step-circle {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: #ccc;
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: bold;
-  font-size: 14px;
-  z-index: 1;
-}
-.step-item.active .step-circle { background: #0055a5; }
-.step-item.done .step-circle { background: #28a745; }
-.step-item.rejected .step-circle { background: #dc3545; }
-.step-label {
-  font-size: 11px;
-  margin-top: 5px;
-  text-align: center;
-  color: #555;
-}
-.step-item.active .step-label { color: #0055a5; font-weight: bold; }
-.step-item.done .step-label { color: #28a745; }
-.step-line {
+.hs-step-connector {
   position: absolute;
-  top: 16px;
-  left: -50%;
+  top: 20px;
+  right: 50%;
   width: 100%;
   height: 2px;
-  background: #ccc;
+  background: var(--border);
   z-index: 0;
+  transition: background 0.3s;
 }
-.step-item.done .step-line { background: #28a745; }
+.hs-step.done .hs-step-connector { background: #10b981; }
 
-/* ===== وضعیت نهایی ===== */
-.final-status {
-  text-align: center;
-  padding: 12px;
+.hs-step-circle {
+  width: 40px; height: 40px;
+  border-radius: 50%;
+  background: var(--border);
+  color: var(--text-3);
+  display: flex; align-items: center; justify-content: center;
+  font-weight: bold;
   font-size: 15px;
-  font-weight: bold;
-  border-bottom: 1px solid #ddd;
+  z-index: 1;
+  position: relative;
+  transition: all 0.3s;
+  border: 2px solid transparent;
 }
-.final-status.approved { background: #d4edda; color: #155724; }
-.final-status.rejected { background: #f8d7da; color: #721c24; }
-
-/* ===== عنوان بخش ===== */
-.section-title {
-  background: #e8e8e8;
-  border-bottom: 1px solid #555;
-  border-top: 1px solid #555;
-  padding: 5px 14px;
-  font-weight: bold;
-  font-size: 12.5px;
+.hs-step.active .hs-step-circle {
+  background: var(--primary);
+  color: #fff;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 4px rgba(21,101,192,0.15);
 }
-
-/* ===== grid اطلاعات ===== */
-.info-grid { padding: 0; }
-.info-row {
-  display: flex;
-  border-bottom: 1px solid #eee;
+.hs-step.done .hs-step-circle {
+  background: #10b981;
+  color: #fff;
+  border-color: #10b981;
 }
-.info-cell {
-  flex: 1;
-  padding: 7px 12px;
-  border-left: 1px solid #eee;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
+.hs-step.rejected .hs-step-circle {
+  background: #ef4444;
+  color: #fff;
+  border-color: #ef4444;
 }
-.info-cell:last-child { border-left: none; }
-.info-label {
-  font-weight: bold;
-  white-space: nowrap;
-  font-size: 12px;
-  color: #444;
-}
-.info-val {
-  font-size: 12.5px;
-  color: #111;
-}
-
-/* ===== تاریخچه ===== */
-.history-list { padding: 10px 14px; }
-.no-history { color: #888; font-size: 12px; padding: 6px 0; }
-.history-item {
-  border: 1px solid #ddd;
-  border-radius: 6px;
-  padding: 8px 12px;
-  margin-bottom: 8px;
-}
-.history-item.approved { border-color: #28a745; }
-.history-item.rejected { border-color: #dc3545; }
-.history-item.returned { border-color: #ffc107; }
-.history-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.history-role { font-weight: bold; font-size: 12px; }
-.history-name { font-size: 12px; color: #555; }
-.history-date { font-size: 11px; color: #888; margin-right: auto; }
-.history-badge {
+.hs-step-label {
   font-size: 11px;
-  padding: 2px 8px;
-  border-radius: 10px;
+  margin-top: 8px;
+  color: var(--text-2);
+  text-align: center;
+  white-space: nowrap;
+}
+.hs-step.active .hs-step-label   { color: var(--primary); font-weight: bold; }
+.hs-step.done .hs-step-label     { color: #10b981; }
+.hs-step.rejected .hs-step-label { color: #ef4444; }
+
+/* ===== Final Banner ===== */
+.hs-final-banner {
+  border-radius: var(--radius);
+  padding: 14px 20px;
+  text-align: center;
+  font-size: 14px;
   font-weight: bold;
 }
-.history-badge.approved { background: #d4edda; color: #155724; }
-.history-badge.rejected { background: #f8d7da; color: #721c24; }
-.history-badge.returned { background: #fff3cd; color: #856404; }
-.history-comment {
-  font-size: 12px;
-  color: #444;
-  margin-top: 6px;
-  padding-top: 6px;
-  border-top: 1px solid #eee;
+.hs-final-banner.approved { background: #d1fae5; color: #065f46; border: 1px solid #6ee7b7; }
+.hs-final-banner.rejected { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+.hs-final-banner.returned { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+.hs-final-banner.cancelled{ background: #f3f4f6; color: #374151; border: 1px solid #d1d5db; }
+
+.hs-shell.dark .hs-final-banner.approved { background: rgba(16,185,129,0.15); color: #34d399; border-color: rgba(16,185,129,0.3); }
+.hs-shell.dark .hs-final-banner.rejected { background: rgba(239,68,68,0.15);  color: #f87171; border-color: rgba(239,68,68,0.3); }
+.hs-shell.dark .hs-final-banner.returned { background: rgba(251,191,36,0.15); color: #fbbf24; border-color: rgba(251,191,36,0.3); }
+.hs-shell.dark .hs-final-banner.cancelled{ background: rgba(107,114,128,0.1); color: #9ca3af; border-color: rgba(107,114,128,0.2); }
+
+/* ===== Info Grid ===== */
+.hs-info-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0;
+}
+.hs-info-item {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.hs-info-item:nth-child(3n+1) { border-left: none; }
+.hs-info-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-2);
+  letter-spacing: 0.01em;
+}
+.hs-info-val {
+  font-size: 13px;
+  color: var(--text);
 }
 
-/* ===== پنل اقدام ===== */
-.action-panel { padding: 0 14px 14px; }
-.current-approver {
+/* ===== History ===== */
+.hs-history { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.hs-no-history { color: var(--text-2); font-size: 13px; padding: 6px 0; }
+.hs-history-item {
+  display: flex;
+  gap: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+.hs-history-side {
+  width: 4px;
+  flex-shrink: 0;
+}
+.hs-history-item.approved .hs-history-side { background: #10b981; }
+.hs-history-item.rejected .hs-history-side { background: #ef4444; }
+.hs-history-item.returned .hs-history-side { background: #f59e0b; }
+
+.hs-history-body { padding: 10px 14px; flex: 1; }
+.hs-history-top {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 0 6px;
-  font-size: 13px;
+  flex-wrap: wrap;
 }
-.comment-area { margin: 10px 0; }
-.field-label {
-  display: block;
+.hs-history-role { font-weight: bold; font-size: 12.5px; color: var(--text); }
+.hs-history-sep  { color: var(--text-3); }
+.hs-history-name { font-size: 12.5px; color: var(--text-2); }
+.hs-history-date { font-size: 11px; color: var(--text-3); margin-right: auto; }
+.hs-history-badge {
+  font-size: 11px;
+  padding: 2px 10px;
+  border-radius: 20px;
   font-weight: bold;
-  font-size: 12px;
-  margin-bottom: 4px;
 }
-.comment-input {
-  width: 100%;
-  border: 1px solid #bbb;
-  border-radius: 4px;
-  padding: 7px 10px;
-  font-family: inherit;
+.hs-history-badge.approved { background: #d1fae5; color: #065f46; }
+.hs-history-badge.rejected { background: #fee2e2; color: #991b1b; }
+.hs-history-badge.returned { background: #fef3c7; color: #92400e; }
+.hs-shell.dark .hs-history-badge.approved { background: rgba(16,185,129,0.15); color: #34d399; }
+.hs-shell.dark .hs-history-badge.rejected { background: rgba(239,68,68,0.15);  color: #f87171; }
+.hs-shell.dark .hs-history-badge.returned { background: rgba(251,191,36,0.15); color: #fbbf24; }
+
+.hs-history-comment {
   font-size: 12px;
+  color: var(--text-2);
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+/* ===== Action Cards ===== */
+.hs-action-card { padding: 0; }
+.hs-action-card .hs-section-head { margin-bottom: 0; }
+.hs-approver-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--border);
+}
+.hs-approver-name { font-weight: bold; color: var(--text); }
+.hs-approver-nc   { font-size: 12px; color: var(--text-2); }
+
+.hs-cancel-note {
+  padding: 10px 18px;
+  font-size: 12.5px;
+  color: #92400e;
+  border-bottom: 1px solid var(--border);
+}
+.hs-shell.dark .hs-cancel-note { color: #fbbf24; }
+
+.hs-comment-area { padding: 12px 18px; }
+.hs-field-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  margin-bottom: 6px;
+}
+.hs-comment-input {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-family: inherit;
+  font-size: 12.5px;
   resize: vertical;
   direction: rtl;
   box-sizing: border-box;
+  background: var(--bg);
+  color: var(--text);
+  transition: border-color 0.2s;
 }
-.comment-input:focus { outline: none; border-color: #0055a5; }
+.hs-comment-input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(21,101,192,0.1); }
 
-.action-buttons {
+.hs-action-buttons {
   display: flex;
   gap: 10px;
-  margin-top: 12px;
+  padding: 14px 18px;
   flex-wrap: wrap;
 }
-.btn-approve, .btn-return, .btn-reject {
-  padding: 9px 24px;
+.hs-btn {
+  padding: 9px 22px;
   font-size: 13px;
   font-family: inherit;
   border: none;
-  border-radius: 4px;
+  border-radius: 8px;
   cursor: pointer;
   font-weight: bold;
-  transition: opacity 0.2s;
+  transition: all 0.2s;
 }
-.btn-approve { background: #28a745; color: #fff; }
-.btn-return  { background: #ffc107; color: #333; }
-.btn-reject  { background: #dc3545; color: #fff; }
-.btn-approve:disabled, .btn-return:disabled, .btn-reject:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-.btn-approve:hover:not(:disabled) { background: #1e7e34; }
-.btn-return:hover:not(:disabled)  { background: #e0a800; }
-.btn-reject:hover:not(:disabled)  { background: #bd2130; }
+.hs-btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none !important; }
+.hs-btn:not(:disabled):hover { transform: translateY(-1px); }
 
-.action-result {
-  margin-top: 12px;
-  padding: 9px 14px;
-  border-radius: 4px;
+.hs-btn-approve { background: #10b981; color: #fff; }
+.hs-btn-approve:not(:disabled):hover { background: #059669; }
+.hs-btn-return  { background: #f59e0b; color: #fff; }
+.hs-btn-return:not(:disabled):hover  { background: #d97706; }
+.hs-btn-reject  { background: #ef4444; color: #fff; }
+.hs-btn-reject:not(:disabled):hover  { background: #dc2626; }
+.hs-btn-cancel  { background: #6b7280; color: #fff; }
+.hs-btn-cancel:not(:disabled):hover  { background: #4b5563; }
+
+.hs-action-result {
+  margin: 0 18px 14px;
+  padding: 10px 14px;
+  border-radius: 8px;
   font-size: 13px;
 }
-.action-result.success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
-.action-result.error   { background: #fff3cd; color: #856404; border: 1px solid #ffeeba; }
+.hs-action-result.success { background: #d1fae5; color: #065f46; border: 1px solid #6ee7b7; }
+.hs-action-result.error   { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+.hs-shell.dark .hs-action-result.success { background: rgba(16,185,129,0.15); color: #34d399; border-color: rgba(16,185,129,0.3); }
+.hs-shell.dark .hs-action-result.error   { background: rgba(251,191,36,0.1);  color: #fbbf24; border-color: rgba(251,191,36,0.2); }
 
-.final-status.cancelled { background: #e2e3e5; color: #383d41; }
-.final-status.returned  { background: #fff3cd; color: #856404; }
-
-.cancel-note { font-size: 12px; color: #856404; padding: 8px 0 4px; }
-.btn-cancel {
-  background: #6c757d; color: #fff;
-  border: none; padding: 9px 24px;
-  font-size: 13px; font-family: inherit;
-  border-radius: 4px; cursor: pointer; font-weight: bold;
-}
-.btn-cancel:hover:not(:disabled) { background: #545b62; }
-.btn-cancel:disabled { opacity: 0.6; cursor: not-allowed; }
-
-.waiting-panel {
-  padding: 14px 16px;
-  margin: 10px 14px;
-  background: #f8f9fa;
-  border: 1px solid #dee2e6;
-  border-radius: 4px;
-  color: #555;
+/* ===== Waiting ===== */
+.hs-waiting {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 20px;
   font-size: 13px;
+  color: var(--text-2);
+  border-radius: var(--radius) !important;
+}
+.hs-waiting-icon { font-size: 18px; }
+
+@media (max-width: 600px) {
+  .hs-info-grid { grid-template-columns: repeat(2, 1fr); }
+  .hs-info-item:nth-child(3n+1) { border-left: 1px solid var(--border); }
+  .hs-info-item:nth-child(2n+1) { border-left: none; }
 }
 </style>

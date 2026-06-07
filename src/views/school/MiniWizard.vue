@@ -66,28 +66,40 @@ export default {
 </script>
 
 <style scoped>
-.mini-wizard { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.mini-wizard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
 
 .mw-track { display: flex; align-items: center; }
 .mw-step-wrap { display: flex; align-items: center; }
 
 .mw-dot {
-  width: 22px; height: 22px;
+  width: 24px; height: 24px;
   border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
   font-size: 10px; font-weight: bold; flex-shrink: 0;
+  transition: all 0.2s;
 }
-.mw-idle     { background: #e0e0e0; color: #888; }
-.mw-done     { background: #28a745; color: #fff; }
-.mw-active   { background: #0055a5; color: #fff; box-shadow: 0 0 0 3px rgba(0,85,165,0.2); }
-.mw-rejected { background: #dc3545; color: #fff; }
+.mw-idle     { background: #e2e8f0; color: #94a3b8; }
+.mw-done     { background: #10b981; color: #fff; }
+.mw-active   { background: #1565c0; color: #fff; box-shadow: 0 0 0 3px rgba(21,101,192,0.2); }
+.mw-rejected { background: #ef4444; color: #fff; }
 
-.mw-line { width: 20px; height: 2px; background: #e0e0e0; flex-shrink: 0; }
-.mw-line.mw-line-done { background: #28a745; }
+.mw-line { width: 18px; height: 2px; background: #e2e8f0; flex-shrink: 0; transition: background 0.2s; }
+.mw-line.mw-line-done { background: #10b981; }
 
-.mw-label { font-size: 10px; color: #555; white-space: nowrap; }
+.mw-label { font-size: 10px; color: #64748b; white-space: nowrap; }
 
-.mw-badge { display: inline-block; padding: 3px 8px; border-radius: 10px; font-size: 10px; font-weight: bold; }
-.mw-cancelled { background: #e2e3e5; color: #383d41; }
-.mw-returned  { background: #fff3cd; color: #856404; }
+.mw-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: bold;
+}
+.mw-cancelled { background: #f3f4f6; color: #6b7280; }
+.mw-returned  { background: #fef3c7; color: #92400e; }
 </style>
