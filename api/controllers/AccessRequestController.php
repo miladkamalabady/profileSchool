@@ -159,6 +159,8 @@ class AccessRequestController {
             WHERE ar.status = 'pending'
               AND ar.current_step = 2
               AND so.national_code = :nc
+              AND (so.province = '' OR so.province = ar.requester_province)
+              AND (so.region   = '' OR so.region   = ar.requester_region)
             ORDER BY ar.created_at DESC
         ");
         $s2->execute([':nc' => $nc]);

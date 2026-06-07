@@ -53,10 +53,12 @@ try {
         case '/Admin/CreateRole':     $admin->createRole();    break;
         case '/Admin/UpdateUserRoles':      $admin->updateUserRoles();      break;
         case '/Admin/GetRequestDetail':    $admin->getRequestDetail();     break;
-        case '/Admin/SetProjectManager':   $admin->setProjectManager();    break;
-        case '/Admin/RemoveProjectManager':$admin->removeProjectManager(); break;
-        case '/Admin/SetSecurityOfficer':  $admin->setSecurityOfficer();   break;
+        case '/Admin/SetProjectManager':    $admin->setProjectManager();    break;
+        case '/Admin/RemoveProjectManager': $admin->removeProjectManager(); break;
+        case '/Admin/SetSecurityOfficer':   $admin->setSecurityOfficer();   break;
         case '/Admin/RemoveSecurityOfficer':$admin->removeSecurityOfficer();break;
+        case '/Admin/GetProvinces':         $admin->getProvinces();         break;
+        case '/Admin/GetRegions':           $admin->getRegions();           break;
 
         // ===== مسئولین حراست =====
         case '/Security/GetOfficer': (new SecurityController())->getOfficer(); break;

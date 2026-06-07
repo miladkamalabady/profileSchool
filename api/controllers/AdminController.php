@@ -48,10 +48,18 @@ class AdminController {
 
         // مسئولین حراست از جدول security_officers
         $soMap = [];
-        $soRows = $db->query("SELECT national_code, zone_type FROM security_officers")->fetchAll();
+        $soRows = $db->query("SELECT national_code, zone_type, province, region FROM security_officers")->fetchAll();
         $soLabel = ['region' => 'منطقه', 'province' => 'استان', 'headquarter' => 'ستاد'];
         foreach ($soRows as $so) {
-            $soMap[$so['national_code']][] = ['label' => 'مسئول حراست ' . ($soLabel[$so['zone_type']] ?? $so['zone_type']), 'zone' => $so['zone_type']];
+            $loc   = array_filter([$so['province'], $so['region']]);
+            $label = 'مسئول حراست ' . ($soLabel[$so['zone_type']] ?? $so['zone_type'])
+                   . ($loc ? ' (' . implode(' / ', $loc) . ')' : '');
+            $soMap[$so['national_code']][] = [
+                'label'    => $label,
+                'zone'     => $so['zone_type'],
+                'province' => $so['province'] ?? '',
+                'region'   => $so['region']   ?? '',
+            ];
         }
 
         foreach ($users as &$r) {
@@ -127,14 +135,21 @@ class AdminController {
                     $r['inbox_step_label']  = 'مدیر پروژه ' . ($zoneLabels[$zone] ?? $zone);
                 }
             } elseif ($step === 2) {
-                // مسئول حراست
+                // مسئول حراست — با در نظر گرفتن استان/منطقه
+                $reqProv = $r['requester_province'] ?? '';
+                $reqReg  = $r['requester_region']   ?? '';
                 $so = $db->prepare("
-                    SELECT so.national_code, CONCAT(u.first_name,' ',u.last_name) AS fn
+                    SELECT so.national_code, so.province, so.region,
+                           CONCAT(u.first_name,' ',u.last_name) AS fn
                     FROM security_officers so
                     LEFT JOIN users u ON u.national_code = so.national_code
-                    WHERE so.zone_type = :zone LIMIT 1
+                    WHERE so.zone_type = :zone
+                      AND (so.province = '' OR so.province = :prov)
+                      AND (so.region   = '' OR so.region   = :reg)
+                    ORDER BY LENGTH(so.province) DESC, LENGTH(so.region) DESC
+                    LIMIT 1
                 ");
-                $so->execute([':zone' => $zone]);
+                $so->execute([':zone' => $zone, ':prov' => $reqProv, ':reg' => $reqReg]);
                 $sr = $so->fetch();
                 if ($sr) {
                     $r['inbox_holder_nc']   = $sr['national_code'];
@@ -308,40 +323,83 @@ class AdminController {
         jsonResponse(['status' => true, 'message' => 'مدیر پروژه حذف شد']);
     }
 
-    // POST /Admin/SetSecurityOfficer  body:{national_code, zone_type}
+    // GET /Admin/GetProvinces  — کدهایی که دو رقم آخرشان 00 است استان هستند
+    public function getProvinces() {
+        requireMethod('GET');
+        requireAdmin();
+
+        $stmt = getDB()->query("
+            SELECT code, name FROM zones
+            WHERE code LIKE '%00'
+            ORDER BY name
+        ");
+        jsonResponse(['status' => true, 'data' => $stmt->fetchAll()]);
+    }
+
+    // GET /Admin/GetRegions?province_code=1400  — مناطق زیر یک استان
+    public function getRegions() {
+        requireMethod('GET');
+        requireAdmin();
+
+        $provCode = trim($_GET['province_code'] ?? '');
+
+        if ($provCode) {
+            // پیشوند استان = همه کاراکترها به جز دو رقم آخر
+            $prefix = substr($provCode, 0, -2);
+            $stmt   = getDB()->prepare("
+                SELECT code, name FROM zones
+                WHERE code NOT LIKE '%00'
+                  AND code LIKE :prefix
+                ORDER BY name
+            ");
+            $stmt->execute([':prefix' => $prefix . '%']);
+        } else {
+            $stmt = getDB()->query("SELECT code, name FROM zones WHERE code NOT LIKE '%00' ORDER BY name");
+        }
+
+        jsonResponse(['status' => true, 'data' => $stmt->fetchAll()]);
+    }
+
+    // POST /Admin/SetSecurityOfficer  body:{national_code, zone_type, province?, region?}
     public function setSecurityOfficer() {
         requireMethod('POST');
         requireAdmin();
 
-        $b    = getRequestBody();
-        $nc   = trim($b['national_code'] ?? '');
-        $zone = trim($b['zone_type']     ?? '');
+        $b        = getRequestBody();
+        $nc       = trim($b['national_code'] ?? '');
+        $zone     = trim($b['zone_type']     ?? '');
+        $province = trim($b['province']      ?? '');
+        $region   = trim($b['region']        ?? '');
 
         if (!in_array($zone, ['region', 'province', 'headquarter'])) errorResponse('حوزه نامعتبر است');
+        if ($zone === 'province' && !$province)                       errorResponse('انتخاب استان الزامی است');
+        if ($zone === 'region'   && (!$province || !$region))         errorResponse('انتخاب استان و منطقه الزامی است');
         if (!preg_match('/^\d{10}$/', $nc))                          errorResponse('کدملی باید ۱۰ رقم باشد');
 
         getDB()->prepare("
-            INSERT INTO security_officers (zone_type, national_code)
-            VALUES (:zone, :nc)
+            INSERT INTO security_officers (zone_type, province, region, national_code)
+            VALUES (:zone, :prov, :reg, :nc)
             ON DUPLICATE KEY UPDATE national_code = :nc2
-        ")->execute([':zone' => $zone, ':nc' => $nc, ':nc2' => $nc]);
+        ")->execute([':zone' => $zone, ':prov' => $province, ':reg' => $region, ':nc' => $nc, ':nc2' => $nc]);
 
         jsonResponse(['status' => true, 'message' => 'مسئول حراست تنظیم شد']);
     }
 
-    // POST /Admin/RemoveSecurityOfficer  body:{zone_type, national_code}
+    // POST /Admin/RemoveSecurityOfficer  body:{zone_type, national_code, province?, region?}
     public function removeSecurityOfficer() {
         requireMethod('POST');
         requireAdmin();
 
-        $b    = getRequestBody();
-        $zone = trim($b['zone_type']     ?? '');
-        $nc   = trim($b['national_code'] ?? '');
+        $b        = getRequestBody();
+        $zone     = trim($b['zone_type']     ?? '');
+        $nc       = trim($b['national_code'] ?? '');
+        $province = trim($b['province']      ?? '');
+        $region   = trim($b['region']        ?? '');
 
         if (!in_array($zone, ['region', 'province', 'headquarter'])) errorResponse('حوزه نامعتبر است');
 
-        $sql    = 'DELETE FROM security_officers WHERE zone_type = :zone';
-        $params = [':zone' => $zone];
+        $sql    = 'DELETE FROM security_officers WHERE zone_type = :zone AND province = :prov AND region = :reg';
+        $params = [':zone' => $zone, ':prov' => $province, ':reg' => $region];
         if ($nc) { $sql .= ' AND national_code = :nc'; $params[':nc'] = $nc; }
 
         getDB()->prepare($sql)->execute($params);

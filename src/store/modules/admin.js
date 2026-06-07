@@ -10,28 +10,31 @@ function authHeaders(rootState) {
 export default {
   namespaced: true,
   state: {
-    requests: [],
-    users: [],
-    systems: [],
-    roles: [],
-    loading: false,
-    error: null,
+    requests:  [],
+    users:     [],
+    systems:   [],
+    roles:     [],
+    provinces: [],
+    loading:   false,
+    error:     null,
   },
   getters: {
-    requests: s => s.requests,
-    users:    s => s.users,
-    systems:  s => s.systems,
-    roles:    s => s.roles,
-    loading:  s => s.loading,
-    error:    s => s.error,
+    requests:  s => s.requests,
+    users:     s => s.users,
+    systems:   s => s.systems,
+    roles:     s => s.roles,
+    provinces: s => s.provinces,
+    loading:   s => s.loading,
+    error:     s => s.error,
   },
   mutations: {
-    setLoading(state, v) { state.loading = v },
-    setError(state, v)   { state.error = v },
-    setRequests(state, v) { state.requests = v },
-    setUsers(state, v)    { state.users = v },
-    setSystems(state, v)  { state.systems = v },
-    setRoles(state, v)    { state.roles = v },
+    setLoading(state, v)   { state.loading   = v },
+    setError(state, v)     { state.error     = v },
+    setRequests(state, v)  { state.requests  = v },
+    setUsers(state, v)     { state.users     = v },
+    setSystems(state, v)   { state.systems   = v },
+    setRoles(state, v)     { state.roles     = v },
+    setProvinces(state, v) { state.provinces = v },
     removeSystem(state, id) { state.systems = state.systems.filter(s => s.id !== id) },
     removeRole(state, id)   { state.roles = state.roles.filter(r => r.id !== id) },
     upsertSystem(state, item) {
@@ -104,6 +107,19 @@ export default {
       await axios.post(`${apiHerasatUrl}/Admin/UpdateUserRoles`,
         { userId, roles }, { headers: authHeaders(rootState) })
     },
+    async fetchProvinces({ commit, rootState }) {
+      try {
+        const r = await axios.get(`${apiHerasatUrl}/Admin/GetProvinces`, { headers: authHeaders(rootState) })
+        commit('setProvinces', r.data?.data ?? [])
+      } catch { commit('setProvinces', []) }
+    },
+    async fetchRegions({ rootState }, province_code) {
+      const r = await axios.get(`${apiHerasatUrl}/Admin/GetRegions`, {
+        params: { province_code },
+        headers: authHeaders(rootState),
+      })
+      return r.data?.data ?? []
+    },
     async setProjectManager({ rootState }, { national_code, system_code, zone_type }) {
       const r = await axios.post(`${apiHerasatUrl}/Admin/SetProjectManager`,
         { national_code, system_code, zone_type }, { headers: authHeaders(rootState) })
@@ -114,14 +130,14 @@ export default {
         { system_code, zone_type }, { headers: authHeaders(rootState) })
       if (!r.data?.status) throw new Error(r.data?.message || 'خطا')
     },
-    async setSecurityOfficer({ rootState }, { national_code, zone_type }) {
+    async setSecurityOfficer({ rootState }, payload) {
       const r = await axios.post(`${apiHerasatUrl}/Admin/SetSecurityOfficer`,
-        { national_code, zone_type }, { headers: authHeaders(rootState) })
+        payload, { headers: authHeaders(rootState) })
       if (!r.data?.status) throw new Error(r.data?.message || 'خطا')
     },
-    async removeSecurityOfficer({ rootState }, { national_code, zone_type }) {
+    async removeSecurityOfficer({ rootState }, payload) {
       const r = await axios.post(`${apiHerasatUrl}/Admin/RemoveSecurityOfficer`,
-        { national_code, zone_type }, { headers: authHeaders(rootState) })
+        payload, { headers: authHeaders(rootState) })
       if (!r.data?.status) throw new Error(r.data?.message || 'خطا')
     },
   },
