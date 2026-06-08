@@ -5,112 +5,349 @@ require_once __DIR__ . '/../helpers.php';
 
 class AdminController {
 
+    // ==========================================================
+    // ── اطلاعات ادمینی کاربر جاری ──
+    // ==========================================================
+
+    // GET /Admin/GetMyAdminInfo
+    public function getMyAdminInfo() {
+        requireMethod('GET');
+        $caller = requireAnyAdmin();
+        $db     = getDB();
+
+        $assignments = [];
+        if (!$caller['is_superadmin']) {
+            $stmt = $db->prepare("
+                SELECT aa.level, aa.province_code, aa.region_code,
+                       zp.name AS province_name, zr.name AS region_name
+                FROM admin_assignments aa
+                LEFT JOIN zones zp ON zp.code = aa.province_code
+                LEFT JOIN zones zr ON zr.code = aa.region_code
+                WHERE aa.national_code = :nc
+            ");
+            $stmt->execute([':nc' => $caller['nc']]);
+            $assignments = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        }
+
+        jsonResponse([
+            'status' => true,
+            'data'   => [
+                'is_superadmin' => $caller['is_superadmin'],
+                'national_code' => $caller['nc'],
+                'assignments'   => $assignments,
+            ],
+        ]);
+    }
+
+    // ==========================================================
+    // ── مدیریت تخصیص ادمین ──
+    // ==========================================================
+
+    // GET /Admin/GetAdminAssignments
+    public function getAdminAssignments() {
+        requireMethod('GET');
+        $caller = requireAnyAdmin();
+        $db     = getDB();
+
+        // فیلتر بر اساس سطح کاربر جاری
+        $where  = '1=1';
+        $params = [];
+
+        if (!$caller['is_superadmin']) {
+            $conds = [];
+            foreach ($caller['assignments'] as $idx => $a) {
+                if ($a['level'] === 'headquarter') {
+                    $conds[] = "aa.level IN ('province','region')";
+                } elseif ($a['level'] === 'province') {
+                    $k = ':pv' . $idx;
+                    $conds[] = "(aa.level = 'region' AND aa.province_code = $k)";
+                    $params[$k] = $a['province_code'];
+                }
+            }
+            if (!$conds) {
+                jsonResponse(['status' => true, 'data' => []]);
+                return;
+            }
+            $where = '(' . implode(' OR ', $conds) . ')';
+        }
+
+        $stmt = $db->prepare("
+            SELECT aa.id, aa.national_code, aa.level, aa.province_code, aa.region_code, aa.created_at,
+                   CONCAT(u.first_name,' ',u.last_name) AS full_name, u.position,
+                   zp.name AS province_name, zr.name AS region_name
+            FROM admin_assignments aa
+            LEFT JOIN users  u  ON u.national_code = aa.national_code
+            LEFT JOIN zones  zp ON zp.code = aa.province_code
+            LEFT JOIN zones  zr ON zr.code = aa.region_code
+            WHERE $where
+            ORDER BY FIELD(aa.level,'headquarter','province','region'), zp.name, zr.name, u.last_name
+        ");
+        $stmt->execute($params);
+        jsonResponse(['status' => true, 'data' => $stmt->fetchAll(PDO::FETCH_ASSOC)]);
+    }
+
+    // POST /Admin/SetAdminAssignment
+    // body: {national_code, level, province_code?, region_code?}
+    public function setAdminAssignment() {
+        requireMethod('POST');
+        $caller = requireAnyAdmin();
+        $b      = getRequestBody();
+
+        $nc    = trim($b['national_code'] ?? '');
+        $level = trim($b['level']         ?? '');
+        $prov  = trim($b['province_code'] ?? '');
+        $reg   = trim($b['region_code']   ?? '');
+
+        if (!preg_match('/^\d{10}$/', $nc))                          errorResponse('کدملی باید ۱۰ رقم باشد');
+        if (!in_array($level, ['headquarter','province','region']))   errorResponse('سطح نامعتبر است');
+        if ($level === 'province' && !$prov)                          errorResponse('کد استان الزامی است');
+        if ($level === 'region'   && (!$prov || !$reg))               errorResponse('کد استان و منطقه الزامی است');
+
+        // سطح ستاد فقط توسط سوپر ادمین قابل تخصیص است
+        if ($level === 'headquarter' && !$caller['is_superadmin'])    errorResponse('تخصیص ادمین ستاد فقط توسط سوپر ادمین', 403);
+
+        if (!callerCanAssignAdmin($caller, $level, $prov, $reg))      errorResponse('مجاز به تخصیص این سطح نیستید', 403);
+
+        $db = getDB();
+        $u  = $db->prepare("SELECT national_code FROM users WHERE national_code = :nc LIMIT 1");
+        $u->execute([':nc' => $nc]);
+        if (!$u->fetch()) errorResponse('کاربر یافت نشد', 404);
+
+        $chk = $db->prepare("SELECT id FROM admin_assignments WHERE national_code=:nc AND level=:level AND province_code=:prov AND region_code=:reg LIMIT 1");
+        $chk->execute([':nc' => $nc, ':level' => $level, ':prov' => $prov, ':reg' => $reg]);
+        if ($chk->fetch()) errorResponse('این کاربر قبلاً همین نقش ادمین را دارد');
+
+        $db->prepare("
+            INSERT INTO admin_assignments (national_code, level, province_code, region_code, assigned_by)
+            VALUES (:nc, :level, :prov, :reg, :by)
+        ")->execute([':nc' => $nc, ':level' => $level, ':prov' => $prov, ':reg' => $reg, ':by' => $caller['nc']]);
+
+        jsonResponse(['status' => true, 'message' => 'نقش ادمین تخصیص داده شد']);
+    }
+
+    // POST /Admin/RemoveAdminAssignment
+    // body: {national_code, level, province_code?, region_code?}
+    public function removeAdminAssignment() {
+        requireMethod('POST');
+        $caller = requireAnyAdmin();
+        $b      = getRequestBody();
+
+        $nc    = trim($b['national_code'] ?? '');
+        $level = trim($b['level']         ?? '');
+        $prov  = trim($b['province_code'] ?? '');
+        $reg   = trim($b['region_code']   ?? '');
+
+        if ($level === 'headquarter' && !$caller['is_superadmin']) errorResponse('حذف ادمین ستاد فقط توسط سوپر ادمین', 403);
+        if (!callerCanAssignAdmin($caller, $level, $prov, $reg))   errorResponse('مجاز به حذف این سطح نیستید', 403);
+
+        getDB()->prepare("
+            DELETE FROM admin_assignments
+            WHERE national_code=:nc AND level=:level AND province_code=:prov AND region_code=:reg
+        ")->execute([':nc' => $nc, ':level' => $level, ':prov' => $prov, ':reg' => $reg]);
+
+        jsonResponse(['status' => true, 'message' => 'نقش ادمین حذف شد']);
+    }
+
+    // ==========================================================
+    // ── کاربران ──
+    // ==========================================================
+
     // GET /Admin/GetAllUsers
     public function getAllUsers() {
         requireMethod('GET');
-        requireAdmin();
-
+        requireAnyAdmin();
         $db = getDB();
 
+        // همه کاربران برای همه سطوح ادمین — مجوز عملیات (PM/SO) server-side کنترل می‌شود
         $stmt = $db->prepare("
-            SELECT id, national_code,
-                   CONCAT(first_name, ' ', last_name) AS full_name,
-                   first_name, last_name, position, personnel_code,
-                   province, region, mobile, is_admin, last_login
-            FROM users
-            ORDER BY last_name, first_name
+            SELECT u.id, u.national_code,
+                   CONCAT(u.first_name,' ',u.last_name) AS full_name,
+                   u.first_name, u.last_name, u.position, u.personnel_code,
+                   u.province_code, u.region_code, mobile, u.is_admin, u.last_login,
+                   COALESCE(zp.name, u.province_code) AS province_name,
+                   COALESCE(zr.name, u.region_code)   AS region_name
+            FROM users u
+            LEFT JOIN zones zp ON zp.code = u.province_code
+            LEFT JOIN zones zr ON zr.code = u.region_code
+            ORDER BY u.last_name, u.first_name
         ");
         $stmt->execute();
         $users = $stmt->fetchAll();
 
-        // مدیران پروژه از جدول systems
+        // مدیران پروژه از system_managers
         $pmRows = $db->query("
-            SELECT code AS system_code, name AS system_name,
-                   manager_nc_region      AS nc_region,
-                   manager_nc_province    AS nc_province,
-                   manager_nc_headquarter AS nc_hq
-            FROM systems
-            WHERE manager_nc_region IS NOT NULL
-               OR manager_nc_province IS NOT NULL
-               OR manager_nc_headquarter IS NOT NULL
-        ")->fetchAll();
+            SELECT sm.system_code, s.name AS system_name, sm.national_code,
+                   sm.zone_type, sm.province_code, sm.region_code,
+                   zp.name AS province_name, zr.name AS region_name
+            FROM system_managers sm
+            LEFT JOIN systems s  ON s.code  = sm.system_code
+            LEFT JOIN zones   zp ON zp.code = sm.province_code
+            LEFT JOIN zones   zr ON zr.code = sm.region_code
+        ")->fetchAll(PDO::FETCH_ASSOC);
 
-        $pmMap = [];
-        $zoneLabel = ['nc_region' => 'منطقه', 'nc_province' => 'استان', 'nc_hq' => 'ستاد'];
-        $zoneKey   = ['nc_region' => 'region',  'nc_province' => 'province',  'nc_hq' => 'headquarter'];
-        foreach ($pmRows as $s) {
-            foreach ($zoneLabel as $col => $label) {
-                if ($s[$col]) {
-                    $pmMap[$s[$col]][] = ['label' => 'مدیر پروژه ' . $label, 'zone' => $zoneKey[$col], 'system' => $s['system_name'], 'system_code' => $s['system_code']];
-                }
-            }
+        $pmMap    = [];
+        $zoneLabel = ['headquarter' => 'ستاد', 'province' => 'استان', 'region' => 'منطقه'];
+        foreach ($pmRows as $pm) {
+            $loc = array_filter([$pm['province_name'], $pm['region_name']]);
+            $pmMap[$pm['national_code']][] = [
+                'type'         => 'project_manager',
+                'label'        => 'مدیر پروژه ' . ($zoneLabel[$pm['zone_type']] ?? '') . ($loc ? ' (' . implode(' / ', $loc) . ')' : ''),
+                'zone'         => $pm['zone_type'],
+                'province_code'=> $pm['province_code'],
+                'region_code'  => $pm['region_code'],
+                'system'       => $pm['system_name'],
+                'system_code'  => $pm['system_code'],
+            ];
         }
 
-        // مسئولین حراست از جدول security_officers
-        $soMap = [];
-        $soRows = $db->query("SELECT national_code, zone_type, province, region FROM security_officers")->fetchAll();
-        $soLabel = ['region' => 'منطقه', 'province' => 'استان', 'headquarter' => 'ستاد'];
+        // مسئولین حراست
+        $soRows = $db->query("
+            SELECT so.national_code, so.zone_type, so.province, so.region,
+                   zp.name AS province_name, zr.name AS region_name
+            FROM security_officers so
+            LEFT JOIN zones zp ON zp.code = so.province
+            LEFT JOIN zones zr ON zr.code = so.region
+        ")->fetchAll(PDO::FETCH_ASSOC);
+
+        $soMap    = [];
+        $soLabel  = ['region' => 'منطقه', 'province' => 'استان', 'headquarter' => 'ستاد'];
         foreach ($soRows as $so) {
-            $loc   = array_filter([$so['province'], $so['region']]);
-            $label = 'مسئول حراست ' . ($soLabel[$so['zone_type']] ?? $so['zone_type'])
-                   . ($loc ? ' (' . implode(' / ', $loc) . ')' : '');
+            $loc = array_filter([$so['province_name'] ?? $so['province'], $so['region_name'] ?? $so['region']]);
             $soMap[$so['national_code']][] = [
-                'label'    => $label,
+                'type'     => 'security',
+                'label'    => 'مسئول حراست ' . ($soLabel[$so['zone_type']] ?? '') . ($loc ? ' (' . implode(' / ', $loc) . ')' : ''),
                 'zone'     => $so['zone_type'],
                 'province' => $so['province'] ?? '',
                 'region'   => $so['region']   ?? '',
             ];
         }
 
+        // ادمین‌های تخصیصی
+        $adminRows = $db->query("
+            SELECT aa.national_code, aa.level, aa.province_code, aa.region_code,
+                   zp.name AS province_name, zr.name AS region_name
+            FROM admin_assignments aa
+            LEFT JOIN zones zp ON zp.code = aa.province_code
+            LEFT JOIN zones zr ON zr.code = aa.region_code
+        ")->fetchAll(PDO::FETCH_ASSOC);
+
+        $adminMap   = [];
+        $adminLabel = ['headquarter' => 'ادمین ستاد', 'province' => 'ادمین استان', 'region' => 'ادمین منطقه'];
+        foreach ($adminRows as $ar) {
+            $loc = array_filter([$ar['province_name'], $ar['region_name']]);
+            $adminMap[$ar['national_code']][] = [
+                'type'         => 'admin_' . $ar['level'],
+                'label'        => ($adminLabel[$ar['level']] ?? '') . ($loc ? ' (' . implode(' / ', $loc) . ')' : ''),
+                'level'        => $ar['level'],
+                'province_code'=> $ar['province_code'],
+                'region_code'  => $ar['region_code'],
+                'province_name'=> $ar['province_name'] ?? '',
+                'region_name'  => $ar['region_name']   ?? '',
+            ];
+        }
+
         foreach ($users as &$r) {
             $r['is_admin'] = (bool)$r['is_admin'];
-            $nc = $r['national_code'];
-            $roles = [];
-            if ($r['is_admin'])       $roles[] = ['type' => 'admin',          'label' => 'ادمین سامانه'];
-            if (isset($pmMap[$nc]))   $roles = array_merge($roles, array_map(fn($x) => array_merge($x, ['type' => 'project_manager']), $pmMap[$nc]));
-            if (isset($soMap[$nc]))   $roles = array_merge($roles, array_map(fn($x) => array_merge($x, ['type' => 'security']),        $soMap[$nc]));
-            if (empty($roles))        $roles[] = ['type' => 'user', 'label' => 'کاربر عادی'];
+            $nc     = $r['national_code'];
+            $roles  = [];
+            if ($r['is_admin'])          $roles[] = ['type' => 'superadmin',     'label' => 'سوپر ادمین'];
+            if (isset($adminMap[$nc]))   $roles   = array_merge($roles, $adminMap[$nc]);
+            if (isset($pmMap[$nc]))      $roles   = array_merge($roles, $pmMap[$nc]);
+            if (isset($soMap[$nc]))      $roles   = array_merge($roles, $soMap[$nc]);
+            if (empty($roles))           $roles[] = ['type' => 'user', 'label' => 'کاربر عادی'];
             $r['roles'] = $roles;
         }
 
         jsonResponse(['status' => true, 'data' => $users]);
     }
 
+    // ==========================================================
+    // ── درخواست‌ها ──
+    // ==========================================================
+
     // GET /Admin/GetAllRequests
     public function getAllRequests() {
         requireMethod('GET');
-        requireAdmin();
-
+        $caller = requireAnyAdmin();
         $db = getDB();
+
+        // فیلتر درخواست‌ها بر اساس سطح دسترسی ادمین
+        $where  = '1=1';
+        $params = [];
+
+        if (!$caller['is_superadmin']) {
+            $hasHQ = false;
+            foreach ($caller['assignments'] as $a) {
+                if ($a['level'] === 'headquarter') { $hasHQ = true; break; }
+            }
+            if (!$hasHQ) {
+                $conds = [];
+                foreach ($caller['assignments'] as $idx => $a) {
+                    if ($a['level'] === 'province') {
+                        $kp = ':prov' . $idx;
+                        $conds[] = "ar.requester_province = $kp";
+                        $params[$kp] = $a['province_code'];
+                    } elseif ($a['level'] === 'region') {
+                        $kp = ':rprov' . $idx;
+                        $kr = ':rreg'  . $idx;
+                        $conds[] = "(ar.requester_province = $kp AND ar.requester_region = $kr)";
+                        $params[$kp] = $a['province_code'];
+                        $params[$kr] = $a['region_code'];
+                    }
+                }
+                if (!$conds) {
+                    jsonResponse(['status' => true, 'data' => []]);
+                    return;
+                }
+                $where = '(' . implode(' OR ', $conds) . ')';
+            }
+        }
 
         $stmt = $db->prepare("
             SELECT ar.*,
-                   CONCAT(u.first_name, ' ', u.last_name) AS user_full_name,
-                   s.name AS system_name,
-                   s.manager_nc_region      AS sys_mgr_region,
-                   s.manager_nc_province    AS sys_mgr_province,
-                   s.manager_nc_headquarter AS sys_mgr_hq
+                   CONCAT(u.first_name,' ',u.last_name) AS user_full_name,
+                   s.name AS system_name
             FROM access_requests ar
-            LEFT JOIN users u ON u.national_code = ar.requester_national_code
+            LEFT JOIN users   u ON u.national_code = ar.requester_national_code
             LEFT JOIN systems s ON s.code = ar.system_code
+            WHERE $where
             ORDER BY ar.created_at DESC
         ");
-        $stmt->execute();
+        $stmt->execute($params);
         $rows = $stmt->fetchAll();
 
-        // برای هر درخواست در انتظار، تعیین اینکه الان در کارتابل چه کسی است
+        // پرکردن اطلاعات کارتابل
+        $pmStmt = $db->prepare("
+            SELECT sm.national_code, CONCAT(u.first_name,' ',u.last_name) AS fn
+            FROM system_managers sm
+            LEFT JOIN users u ON u.national_code = sm.national_code
+            WHERE sm.system_code = :sc AND sm.zone_type = :zt
+              AND sm.province_code = :prov AND sm.region_code = :reg
+            LIMIT 1
+        ");
+        $soStmt = $db->prepare("
+            SELECT so.national_code, CONCAT(u.first_name,' ',u.last_name) AS fn
+            FROM security_officers so
+            LEFT JOIN users u ON u.national_code = so.national_code
+            WHERE so.zone_type = :zone
+              AND (so.province = '' OR so.province = :prov)
+              AND (so.region   = '' OR so.region   = :reg)
+            ORDER BY LENGTH(so.province) DESC, LENGTH(so.region) DESC
+            LIMIT 1
+        ");
+
         foreach ($rows as &$r) {
             $r['inbox_holder_nc']   = null;
             $r['inbox_holder_name'] = null;
             $r['inbox_step_label']  = null;
-
             if ($r['status'] !== 'pending') continue;
 
-            $step = (int)$r['current_step'];
-            $zone = $r['access_zone'] ?? '';
+            $step    = (int)$r['current_step'];
+            $zone    = $r['access_zone'] ?? '';
+            $reqProv = $r['requester_province'] ?? '';
+            $reqReg  = $r['requester_region']   ?? '';
 
             if ($step === 0) {
-                // مدیر بالادستی
                 $mnc = $r['manager_national_code'] ?? null;
                 if ($mnc) {
                     $um = $db->prepare("SELECT CONCAT(first_name,' ',last_name) AS fn FROM users WHERE national_code=:nc LIMIT 1");
@@ -121,45 +358,27 @@ class AdminController {
                     $r['inbox_step_label']  = 'مدیر بالادستی';
                 }
             } elseif ($step === 1) {
-                // مدیر پروژه
-                $colMap = ['region' => 'sys_mgr_region', 'province' => 'sys_mgr_province', 'headquarter' => 'sys_mgr_hq'];
-                $zoneLabels = ['region' => 'منطقه', 'province' => 'استان', 'headquarter' => 'ستاد'];
-                $col = $colMap[$zone] ?? null;
-                $mnc = $col ? ($r[$col] ?? null) : null;
-                if ($mnc) {
-                    $um = $db->prepare("SELECT CONCAT(first_name,' ',last_name) AS fn FROM users WHERE national_code=:nc LIMIT 1");
-                    $um->execute([':nc' => $mnc]);
-                    $ur = $um->fetch();
-                    $r['inbox_holder_nc']   = $mnc;
-                    $r['inbox_holder_name'] = $ur ? $ur['fn'] : $mnc;
-                    $r['inbox_step_label']  = 'مدیر پروژه ' . ($zoneLabels[$zone] ?? $zone);
+                // اولویت: منطقه > استان > ستاد
+                $found = null;
+                foreach (['region' => [$reqProv, $reqReg], 'province' => [$reqProv, ''], 'headquarter' => ['', '']] as $zt => $loc) {
+                    $pmStmt->execute([':sc' => $r['system_code'], ':zt' => $zt, ':prov' => $loc[0], ':reg' => $loc[1]]);
+                    $found = $pmStmt->fetch();
+                    if ($found) break;
+                }
+                if ($found) {
+                    $r['inbox_holder_nc']   = $found['national_code'];
+                    $r['inbox_holder_name'] = $found['fn'] ?: $found['national_code'];
+                    $r['inbox_step_label']  = 'مدیر پروژه';
                 }
             } elseif ($step === 2) {
-                // مسئول حراست — با در نظر گرفتن استان/منطقه
-                $reqProv = $r['requester_province'] ?? '';
-                $reqReg  = $r['requester_region']   ?? '';
-                $so = $db->prepare("
-                    SELECT so.national_code, so.province, so.region,
-                           CONCAT(u.first_name,' ',u.last_name) AS fn
-                    FROM security_officers so
-                    LEFT JOIN users u ON u.national_code = so.national_code
-                    WHERE so.zone_type = :zone
-                      AND (so.province = '' OR so.province = :prov)
-                      AND (so.region   = '' OR so.region   = :reg)
-                    ORDER BY LENGTH(so.province) DESC, LENGTH(so.region) DESC
-                    LIMIT 1
-                ");
-                $so->execute([':zone' => $zone, ':prov' => $reqProv, ':reg' => $reqReg]);
-                $sr = $so->fetch();
+                $soStmt->execute([':zone' => $zone, ':prov' => $reqProv, ':reg' => $reqReg]);
+                $sr = $soStmt->fetch();
                 if ($sr) {
                     $r['inbox_holder_nc']   = $sr['national_code'];
                     $r['inbox_holder_name'] = $sr['fn'] ?: $sr['national_code'];
                     $r['inbox_step_label']  = 'مسئول حراست';
                 }
             }
-
-            // پاک‌سازی فیلدهای کمکی سیستم
-            unset($r['sys_mgr_region'], $r['sys_mgr_province'], $r['sys_mgr_hq']);
         }
 
         jsonResponse(['status' => true, 'data' => $rows]);
@@ -168,52 +387,51 @@ class AdminController {
     // GET /Admin/GetRequestDetail?id=xxx
     public function getRequestDetail() {
         requireMethod('GET');
-        requireAdmin();
+        requireAnyAdmin();
 
         $id = (int)($_GET['id'] ?? 0);
         if (!$id) errorResponse('شناسه درخواست الزامی است');
-
         $db = getDB();
 
         $stmt = $db->prepare("
             SELECT ar.*,
-                   CONCAT(u.first_name, ' ', u.last_name) AS user_full_name,
+                   CONCAT(u.first_name,' ',u.last_name) AS user_full_name,
                    COALESCE(NULLIF(ar.requester_position,''), u.position) AS requester_position_resolved,
-                   s.name AS system_name
+                   s.name AS system_name,
+                   COALESCE(zp.name, ar.requester_province) AS requester_province_name,
+                   COALESCE(zr.name, ar.requester_region)   AS requester_region_name
             FROM access_requests ar
-            LEFT JOIN users u ON u.national_code = ar.requester_national_code
-            LEFT JOIN systems s ON s.code = ar.system_code
+            LEFT JOIN users   u  ON u.national_code = ar.requester_national_code
+            LEFT JOIN systems s  ON s.code = ar.system_code
+            LEFT JOIN zones   zp ON zp.code = ar.requester_province
+            LEFT JOIN zones   zr ON zr.code = ar.requester_region
             WHERE ar.id = :id LIMIT 1
         ");
         $stmt->execute([':id' => $id]);
         $row = $stmt->fetch();
-        if ($row) $row['requester_position'] = $row['requester_position_resolved'] ?? $row['requester_position'];
         if (!$row) errorResponse('درخواست یافت نشد', 404);
+        $row['requester_position'] = $row['requester_position_resolved'] ?? $row['requester_position'];
+        $row['requester_province'] = $row['requester_province_name'];
+        $row['requester_region']   = $row['requester_region_name'];
 
         $hStmt = $db->prepare("
-            SELECT step, role_name, approver_national_code, approver_name,
-                   action, comment, created_at
-            FROM access_request_history
-            WHERE request_id = :id
-            ORDER BY created_at ASC
+            SELECT step, role_name, approver_national_code, approver_name, action, comment, created_at
+            FROM access_request_history WHERE request_id = :id ORDER BY created_at ASC
         ");
         $hStmt->execute([':id' => $id]);
 
-        jsonResponse([
-            'status'  => true,
-            'data'    => $row,
-            'history' => $hStmt->fetchAll(),
-        ]);
+        jsonResponse(['status' => true, 'data' => $row, 'history' => $hStmt->fetchAll()]);
     }
 
-    // GET /Admin/GetAllRoles
+    // ==========================================================
+    // ── نقش‌های سامانه (سوپر ادمین) ──
+    // ==========================================================
+
     public function getAllRoles() {
         requireMethod('GET');
-        requireAdmin();
-
+        requireAnyAdmin();
         $stmt = getDB()->prepare("
-            SELECT sr.id, sr.system_code, s.name AS system_name,
-                   sr.role_name, sr.is_active
+            SELECT sr.id, sr.system_code, s.name AS system_name, sr.role_name, sr.is_active
             FROM system_roles sr
             LEFT JOIN systems s ON s.code = sr.system_code
             ORDER BY s.name, sr.role_name
@@ -224,18 +442,14 @@ class AdminController {
         jsonResponse(['status' => true, 'data' => $rows]);
     }
 
-    // POST /Admin/CreateRole
     public function createRole() {
         requireMethod('POST');
         requireAdmin();
-
         $b          = getRequestBody();
         $systemCode = trim($b['system_code'] ?? $b['systemCode'] ?? '');
         $systemId   = (int)($b['systemId'] ?? 0);
         $roleName   = trim($b['name'] ?? $b['role_name'] ?? '');
-
         if (!$roleName) errorResponse('نام نقش الزامی است');
-
         $db = getDB();
         if (!$systemCode && $systemId) {
             $s = $db->prepare("SELECT code FROM systems WHERE id = :id LIMIT 1");
@@ -244,189 +458,239 @@ class AdminController {
             if ($sys) $systemCode = $sys['code'];
         }
         if (!$systemCode) errorResponse('کد سامانه الزامی است');
-
         $db->prepare("INSERT INTO system_roles (system_code, role_name, is_active) VALUES (:code, :name, 1)")
            ->execute([':code' => $systemCode, ':name' => $roleName]);
         $id = (int)$db->lastInsertId();
-
-        jsonResponse(['status' => true, 'data' => [
-            'id'          => $id,
-            'system_code' => $systemCode,
-            'role_name'   => $roleName,
-            'is_active'   => true,
-        ]]);
+        jsonResponse(['status' => true, 'data' => ['id' => $id, 'system_code' => $systemCode, 'role_name' => $roleName, 'is_active' => true]]);
     }
 
-    // PUT /Admin/UpdateRole/:id
     public function updateRole(int $id) {
         requireAdmin();
-
-        $b        = getRequestBody();
+        $b = getRequestBody();
         $roleName = trim($b['name'] ?? $b['role_name'] ?? '');
         if (!$roleName) errorResponse('نام نقش الزامی است');
-
-        getDB()->prepare("UPDATE system_roles SET role_name = :name WHERE id = :id")
-               ->execute([':name' => $roleName, ':id' => $id]);
-
+        getDB()->prepare("UPDATE system_roles SET role_name = :name WHERE id = :id")->execute([':name' => $roleName, ':id' => $id]);
         jsonResponse(['status' => true, 'message' => 'نقش به‌روز شد']);
     }
 
-    // DELETE /Admin/DeleteRole/:id
     public function deleteRole(int $id) {
         requireAdmin();
-
-        getDB()->prepare("DELETE FROM system_roles WHERE id = :id")
-               ->execute([':id' => $id]);
-
+        getDB()->prepare("DELETE FROM system_roles WHERE id = :id")->execute([':id' => $id]);
         jsonResponse(['status' => true, 'message' => 'نقش حذف شد']);
     }
 
-    // POST /Admin/SetProjectManager  body:{national_code, system_code, zone_type}
+    // ==========================================================
+    // ── مدیر پروژه (system_managers) ──
+    // ==========================================================
+
+    // POST /Admin/SetProjectManager
+    // body: {national_code, system_code, zone_type, province_code?, region_code?}
     public function setProjectManager() {
         requireMethod('POST');
-        requireAdmin();
+        $caller = requireAnyAdmin();
+        $b      = getRequestBody();
 
-        $b    = getRequestBody();
         $nc   = trim($b['national_code'] ?? '');
         $code = trim($b['system_code']   ?? '');
         $zone = trim($b['zone_type']     ?? '');
+        $prov = trim($b['province_code'] ?? '');
+        $reg  = trim($b['region_code']   ?? '');
 
-        $colMap = ['region' => 'manager_nc_region', 'province' => 'manager_nc_province', 'headquarter' => 'manager_nc_headquarter'];
-        if (!isset($colMap[$zone]))              errorResponse('حوزه نامعتبر است');
-        if (!$code)                              errorResponse('کد سامانه الزامی است');
-        if (!preg_match('/^\d{10}$/', $nc))      errorResponse('کدملی باید ۱۰ رقم باشد');
+        if (!in_array($zone, ['headquarter','province','region'])) errorResponse('حوزه نامعتبر است');
+        if (!$code)                                                 errorResponse('کد سامانه الزامی است');
+        if (!preg_match('/^\d{10}$/', $nc))                        errorResponse('کدملی باید ۱۰ رقم باشد');
+        if ($zone === 'province' && !$prov)                         errorResponse('کد استان الزامی است');
+        if ($zone === 'region'   && (!$prov || !$reg))              errorResponse('کد استان و منطقه الزامی است');
 
-        $col = $colMap[$zone];
-        getDB()->prepare("UPDATE systems SET {$col} = :nc WHERE code = :code")
-               ->execute([':nc' => $nc, ':code' => $code]);
+        if (!callerCanManageZone($caller, $zone, $prov, $reg))     errorResponse('مجاز به مدیریت این حوزه نیستید', 403);
+
+        $db  = getDB();
+        $chk = $db->prepare("SELECT national_code FROM system_managers WHERE system_code=:sc AND zone_type=:zt AND province_code=:prov AND region_code=:reg LIMIT 1");
+        $chk->execute([':sc' => $code, ':zt' => $zone, ':prov' => $prov, ':reg' => $reg]);
+        if ($existing = $chk->fetch()) {
+            if ($existing['national_code'] === $nc)
+                errorResponse('این کاربر قبلاً مدیر پروژه این سامانه در همین حوزه است');
+            errorResponse('یک مدیر پروژه برای این سامانه و حوزه قبلاً تعیین شده است. ابتدا آن را حذف کنید');
+        }
+
+        $db->prepare("
+            INSERT INTO system_managers (system_code, national_code, zone_type, province_code, region_code)
+            VALUES (:sc, :nc, :zt, :prov, :reg)
+        ")->execute([':sc' => $code, ':nc' => $nc, ':zt' => $zone, ':prov' => $prov, ':reg' => $reg]);
 
         jsonResponse(['status' => true, 'message' => 'مدیر پروژه تنظیم شد']);
     }
 
-    // POST /Admin/RemoveProjectManager  body:{system_code, zone_type}
+    // POST /Admin/RemoveProjectManager
+    // body: {system_code, zone_type, province_code?, region_code?}
     public function removeProjectManager() {
         requireMethod('POST');
-        requireAdmin();
+        $caller = requireAnyAdmin();
+        $b      = getRequestBody();
 
-        $b    = getRequestBody();
-        $code = trim($b['system_code'] ?? '');
-        $zone = trim($b['zone_type']   ?? '');
+        $code = trim($b['system_code']   ?? '');
+        $zone = trim($b['zone_type']     ?? '');
+        $prov = trim($b['province_code'] ?? '');
+        $reg  = trim($b['region_code']   ?? '');
 
-        $colMap = ['region' => 'manager_nc_region', 'province' => 'manager_nc_province', 'headquarter' => 'manager_nc_headquarter'];
-        if (!isset($colMap[$zone])) errorResponse('حوزه نامعتبر است');
-        if (!$code)                 errorResponse('کد سامانه الزامی است');
+        if (!in_array($zone, ['headquarter','province','region'])) errorResponse('حوزه نامعتبر است');
+        if (!callerCanManageZone($caller, $zone, $prov, $reg))     errorResponse('مجاز به مدیریت این حوزه نیستید', 403);
 
-        $col = $colMap[$zone];
-        getDB()->prepare("UPDATE systems SET {$col} = NULL WHERE code = :code")
-               ->execute([':code' => $code]);
+        getDB()->prepare("
+            DELETE FROM system_managers WHERE system_code=:sc AND zone_type=:zt AND province_code=:prov AND region_code=:reg
+        ")->execute([':sc' => $code, ':zt' => $zone, ':prov' => $prov, ':reg' => $reg]);
 
         jsonResponse(['status' => true, 'message' => 'مدیر پروژه حذف شد']);
     }
 
-    // GET /Admin/GetProvinces  — کدهایی که دو رقم آخرشان 00 است استان هستند
+    // ==========================================================
+    // ── تنظیم منطقه/استان کاربر ──
+    // ==========================================================
+
+    // POST /Admin/SetUserZone
+    // body: {national_code, province_code, region_code}
+    public function setUserZone() {
+        requireMethod('POST');
+        $caller = requireAnyAdmin();
+        $b      = getRequestBody();
+
+        $nc   = trim($b['national_code'] ?? '');
+        $prov = trim($b['province_code'] ?? '');
+        $reg  = trim($b['region_code']   ?? '');
+
+        if (!preg_match('/^\d{10}$/', $nc)) errorResponse('کدملی باید ۱۰ رقم باشد');
+
+        // ادمین فقط می‌تواند منطقه‌ای را ثبت کند که مجاز به مدیریتش است
+        $zoneType = $reg ? 'region' : ($prov ? 'province' : 'headquarter');
+        if (!callerCanManageZone($caller, $zoneType, $prov, $reg))
+            errorResponse('مجاز به تنظیم این منطقه نیستید', 403);
+
+        $db = getDB();
+        $u  = $db->prepare("SELECT id FROM users WHERE national_code = :nc LIMIT 1");
+        $u->execute([':nc' => $nc]);
+        if (!$u->fetch()) errorResponse('کاربر یافت نشد', 404);
+
+        $db->prepare("
+            UPDATE users SET province_code = :pc, region_code = :rc
+            WHERE national_code = :nc
+        ")->execute([':pc' => $prov, ':rc' => $reg, ':nc' => $nc]);
+
+        jsonResponse(['status' => true, 'message' => 'منطقه کاربر ثبت شد',
+            'province_code' => $prov, 'region_code' => $reg]);
+    }
+
+    // ==========================================================
+    // ── مناطق و استان‌ها ──
+    // ==========================================================
+
+    // GET /Admin/GetProvinces
     public function getProvinces() {
         requireMethod('GET');
-        requireAdmin();
-
-        $stmt = getDB()->query("
-            SELECT code, name FROM zones
-            WHERE code LIKE '%00'
-            ORDER BY name
-        ");
+        requireAnyAdmin();
+        $stmt = getDB()->query("SELECT code, name FROM zones WHERE code LIKE '%00' ORDER BY name");
         jsonResponse(['status' => true, 'data' => $stmt->fetchAll()]);
     }
 
-    // GET /Admin/GetRegions?province_code=1400  — مناطق زیر یک استان
+    // GET /Admin/GetRegions?province_code=1100
+    // اداری‌کل استان هم در لیست مناطق برمی‌گردد
     public function getRegions() {
         requireMethod('GET');
-        requireAdmin();
+        requireAnyAdmin();
 
         $provCode = trim($_GET['province_code'] ?? '');
-
         if ($provCode) {
-            // پیشوند استان = همه کاراکترها به جز دو رقم آخر
             $prefix = substr($provCode, 0, -2);
             $stmt   = getDB()->prepare("
                 SELECT code, name FROM zones
-                WHERE code NOT LIKE '%00'
-                  AND code LIKE :prefix
-                ORDER BY name
+                WHERE code = :prov_code
+                   OR (code LIKE :prefix AND code NOT LIKE '%00')
+                ORDER BY code
             ");
-            $stmt->execute([':prefix' => $prefix . '%']);
+            $stmt->execute([':prov_code' => $provCode, ':prefix' => $prefix . '%']);
         } else {
-            $stmt = getDB()->query("SELECT code, name FROM zones WHERE code NOT LIKE '%00' ORDER BY name");
+            $stmt = getDB()->query("SELECT code, name FROM zones ORDER BY code");
         }
-
         jsonResponse(['status' => true, 'data' => $stmt->fetchAll()]);
     }
 
-    // POST /Admin/SetSecurityOfficer  body:{national_code, zone_type, province?, region?}
+    // ==========================================================
+    // ── مسئول حراست ──
+    // ==========================================================
+
+    // POST /Admin/SetSecurityOfficer
     public function setSecurityOfficer() {
         requireMethod('POST');
-        requireAdmin();
+        $caller = requireAnyAdmin();
+        $b      = getRequestBody();
 
-        $b        = getRequestBody();
         $nc       = trim($b['national_code'] ?? '');
         $zone     = trim($b['zone_type']     ?? '');
         $province = trim($b['province']      ?? '');
         $region   = trim($b['region']        ?? '');
 
-        if (!in_array($zone, ['region', 'province', 'headquarter'])) errorResponse('حوزه نامعتبر است');
+        if (!in_array($zone, ['region','province','headquarter']))    errorResponse('حوزه نامعتبر است');
         if ($zone === 'province' && !$province)                       errorResponse('انتخاب استان الزامی است');
         if ($zone === 'region'   && (!$province || !$region))         errorResponse('انتخاب استان و منطقه الزامی است');
         if (!preg_match('/^\d{10}$/', $nc))                          errorResponse('کدملی باید ۱۰ رقم باشد');
+        if (!callerCanManageZone($caller, $zone, $province, $region)) errorResponse('مجاز به مدیریت این حوزه نیستید', 403);
 
-        getDB()->prepare("
+        $db  = getDB();
+        $chk = $db->prepare("SELECT national_code FROM security_officers WHERE zone_type=:zone AND province=:prov AND region=:reg LIMIT 1");
+        $chk->execute([':zone' => $zone, ':prov' => $province, ':reg' => $region]);
+        if ($existing = $chk->fetch()) {
+            if ($existing['national_code'] === $nc)
+                errorResponse('این کاربر قبلاً مسئول حراست این حوزه است');
+            errorResponse('یک مسئول حراست برای این حوزه قبلاً تعیین شده است. ابتدا آن را حذف کنید');
+        }
+
+        $db->prepare("
             INSERT INTO security_officers (zone_type, province, region, national_code)
             VALUES (:zone, :prov, :reg, :nc)
-            ON DUPLICATE KEY UPDATE national_code = :nc2
-        ")->execute([':zone' => $zone, ':prov' => $province, ':reg' => $region, ':nc' => $nc, ':nc2' => $nc]);
+        ")->execute([':zone' => $zone, ':prov' => $province, ':reg' => $region, ':nc' => $nc]);
 
         jsonResponse(['status' => true, 'message' => 'مسئول حراست تنظیم شد']);
     }
 
-    // POST /Admin/RemoveSecurityOfficer  body:{zone_type, national_code, province?, region?}
+    // POST /Admin/RemoveSecurityOfficer
     public function removeSecurityOfficer() {
         requireMethod('POST');
-        requireAdmin();
+        $caller = requireAnyAdmin();
+        $b      = getRequestBody();
 
-        $b        = getRequestBody();
         $zone     = trim($b['zone_type']     ?? '');
         $nc       = trim($b['national_code'] ?? '');
         $province = trim($b['province']      ?? '');
         $region   = trim($b['region']        ?? '');
 
-        if (!in_array($zone, ['region', 'province', 'headquarter'])) errorResponse('حوزه نامعتبر است');
+        if (!in_array($zone, ['region','province','headquarter']))     errorResponse('حوزه نامعتبر است');
+        if (!callerCanManageZone($caller, $zone, $province, $region))  errorResponse('مجاز به مدیریت این حوزه نیستید', 403);
 
-        $sql    = 'DELETE FROM security_officers WHERE zone_type = :zone AND province = :prov AND region = :reg';
+        $sql    = 'DELETE FROM security_officers WHERE zone_type=:zone AND province=:prov AND region=:reg';
         $params = [':zone' => $zone, ':prov' => $province, ':reg' => $region];
-        if ($nc) { $sql .= ' AND national_code = :nc'; $params[':nc'] = $nc; }
-
+        if ($nc) { $sql .= ' AND national_code=:nc'; $params[':nc'] = $nc; }
         getDB()->prepare($sql)->execute($params);
 
         jsonResponse(['status' => true, 'message' => 'مسئول حراست حذف شد']);
     }
 
+    // ==========================================================
+    // ── سوپر ادمین — تغییر وضعیت ادمین سیستم ──
+    // ==========================================================
+
     // POST /Admin/UpdateUserRoles
     public function updateUserRoles() {
         requireMethod('POST');
         requireAdmin();
-
         $b       = getRequestBody();
         $userId  = $b['userId'] ?? '';
         $roles   = (array)($b['roles'] ?? []);
         $isAdmin = in_array('ADMIN', $roles) ? 1 : 0;
-
-        $db = getDB();
-        // userId can be numeric id or national_code string
+        $db      = getDB();
         if (is_numeric($userId) && strlen($userId) !== 10) {
-            $db->prepare("UPDATE users SET is_admin = :ia WHERE id = :id")
-               ->execute([':ia' => $isAdmin, ':id' => (int)$userId]);
+            $db->prepare("UPDATE users SET is_admin=:ia WHERE id=:id")->execute([':ia' => $isAdmin, ':id' => (int)$userId]);
         } else {
-            $db->prepare("UPDATE users SET is_admin = :ia WHERE national_code = :nc")
-               ->execute([':ia' => $isAdmin, ':nc' => (string)$userId]);
+            $db->prepare("UPDATE users SET is_admin=:ia WHERE national_code=:nc")->execute([':ia' => $isAdmin, ':nc' => (string)$userId]);
         }
-
         jsonResponse(['status' => true, 'message' => 'نقش‌های کاربر به‌روز شد']);
     }
 }

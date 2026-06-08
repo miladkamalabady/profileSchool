@@ -1,9 +1,9 @@
 <?php
 
 define('DB_HOST',    'localhost');
-define('DB_NAME',    'zlmluiyl_herasat');
-define('DB_USER',    'zlmluiyl_user');
-define('DB_PASS',    'zlmluiyl_user');
+define('DB_NAME',    'herasat');
+define('DB_USER',    'root');
+define('DB_PASS',    '');
 define('DB_CHARSET', 'utf8mb4');
 
 function getDB(): PDO {

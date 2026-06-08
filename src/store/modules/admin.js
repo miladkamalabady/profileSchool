@@ -10,42 +10,46 @@ function authHeaders(rootState) {
 export default {
   namespaced: true,
   state: {
-    requests:  [],
-    users:     [],
-    systems:   [],
-    roles:     [],
-    provinces: [],
-    loading:   false,
-    error:     null,
+    requests:         [],
+    users:            [],
+    systems:          [],
+    roles:            [],
+    provinces:        [],
+    myAdminInfo:      null,   // اطلاعات ادمینی کاربر جاری
+    adminAssignments: [],     // لیست همه تخصیص‌های ادمین
+    loading:          false,
+    error:            null,
   },
   getters: {
-    requests:  s => s.requests,
-    users:     s => s.users,
-    systems:   s => s.systems,
-    roles:     s => s.roles,
-    provinces: s => s.provinces,
-    loading:   s => s.loading,
-    error:     s => s.error,
+    requests:         s => s.requests,
+    users:            s => s.users,
+    systems:          s => s.systems,
+    roles:            s => s.roles,
+    provinces:        s => s.provinces,
+    myAdminInfo:      s => s.myAdminInfo,
+    adminAssignments: s => s.adminAssignments,
+    loading:          s => s.loading,
+    error:            s => s.error,
   },
   mutations: {
-    setLoading(state, v)   { state.loading   = v },
-    setError(state, v)     { state.error     = v },
-    setRequests(state, v)  { state.requests  = v },
-    setUsers(state, v)     { state.users     = v },
-    setSystems(state, v)   { state.systems   = v },
-    setRoles(state, v)     { state.roles     = v },
-    setProvinces(state, v) { state.provinces = v },
-    removeSystem(state, id) { state.systems = state.systems.filter(s => s.id !== id) },
-    removeRole(state, id)   { state.roles = state.roles.filter(r => r.id !== id) },
+    setLoading(state, v)          { state.loading          = v },
+    setError(state, v)            { state.error            = v },
+    setRequests(state, v)         { state.requests         = v },
+    setUsers(state, v)            { state.users            = v },
+    setSystems(state, v)          { state.systems          = v },
+    setRoles(state, v)            { state.roles            = v },
+    setProvinces(state, v)        { state.provinces        = v },
+    setMyAdminInfo(state, v)      { state.myAdminInfo      = v },
+    setAdminAssignments(state, v) { state.adminAssignments = v },
+    removeSystem(state, id)  { state.systems = state.systems.filter(s => s.id !== id) },
+    removeRole(state, id)    { state.roles   = state.roles.filter(r => r.id !== id)   },
     upsertSystem(state, item) {
       const i = state.systems.findIndex(s => s.id === item.id)
-      if (i >= 0) state.systems.splice(i, 1, item)
-      else state.systems.push(item)
+      if (i >= 0) state.systems.splice(i, 1, item); else state.systems.push(item)
     },
     upsertRole(state, item) {
       const i = state.roles.findIndex(r => r.id === item.id)
-      if (i >= 0) state.roles.splice(i, 1, item)
-      else state.roles.push(item)
+      if (i >= 0) state.roles.splice(i, 1, item); else state.roles.push(item)
     },
   },
   actions: {
@@ -53,17 +57,17 @@ export default {
       commit('setLoading', true); commit('setError', null)
       try {
         const r = await axios.get(`${apiHerasatUrl}/Admin/GetAllRequests`, { headers: authHeaders(rootState) })
-        commit('setRequests', r.data?.data ?? r.data ?? [])
+        commit('setRequests', r.data?.data ?? [])
       } catch { commit('setError', 'خطا در دریافت درخواست‌ها') }
-      finally { commit('setLoading', false) }
+      finally  { commit('setLoading', false) }
     },
     async fetchUsers({ commit, rootState }) {
       commit('setLoading', true); commit('setError', null)
       try {
         const r = await axios.get(`${apiHerasatUrl}/Admin/GetAllUsers`, { headers: authHeaders(rootState) })
-        commit('setUsers', r.data?.data ?? r.data ?? [])
+        commit('setUsers', r.data?.data ?? [])
       } catch { commit('setError', 'خطا در دریافت کاربران') }
-      finally { commit('setLoading', false) }
+      finally  { commit('setLoading', false) }
     },
     async fetchSystems({ commit, rootState }) {
       commit('setLoading', true); commit('setError', null)
@@ -71,15 +75,39 @@ export default {
         const r = await axios.get(`${apiHerasatUrl}/System/AdminGetAll`, { headers: authHeaders(rootState) })
         commit('setSystems', r.data?.data ?? [])
       } catch { commit('setError', 'خطا در دریافت سامانه‌ها') }
-      finally { commit('setLoading', false) }
+      finally  { commit('setLoading', false) }
     },
     async fetchRoles({ commit, rootState }) {
       commit('setLoading', true); commit('setError', null)
       try {
         const r = await axios.get(`${apiHerasatUrl}/Admin/GetAllRoles`, { headers: authHeaders(rootState) })
-        commit('setRoles', r.data?.data ?? r.data ?? [])
+        commit('setRoles', r.data?.data ?? [])
       } catch { commit('setError', 'خطا در دریافت نقش‌ها') }
-      finally { commit('setLoading', false) }
+      finally  { commit('setLoading', false) }
+    },
+    async fetchMyAdminInfo({ commit, rootState }) {
+      try {
+        const r = await axios.get(`${apiHerasatUrl}/Admin/GetMyAdminInfo`, { headers: authHeaders(rootState) })
+        commit('setMyAdminInfo', r.data?.data ?? null)
+      } catch { commit('setMyAdminInfo', null) }
+    },
+    async fetchAdminAssignments({ commit, rootState }) {
+      try {
+        const r = await axios.get(`${apiHerasatUrl}/Admin/GetAdminAssignments`, { headers: authHeaders(rootState) })
+        commit('setAdminAssignments', r.data?.data ?? [])
+      } catch { commit('setAdminAssignments', []) }
+    },
+    async setAdminAssignment({ rootState }, payload) {
+      try {
+        const r = await axios.post(`${apiHerasatUrl}/Admin/SetAdminAssignment`, payload, { headers: authHeaders(rootState) })
+        if (!r.data?.status) throw new Error(r.data?.message || 'خطا')
+      } catch (e) { throw new Error(e?.response?.data?.message || e.message || 'خطا') }
+    },
+    async removeAdminAssignment({ rootState }, payload) {
+      try {
+        const r = await axios.post(`${apiHerasatUrl}/Admin/RemoveAdminAssignment`, payload, { headers: authHeaders(rootState) })
+        if (!r.data?.status) throw new Error(r.data?.message || 'خطا')
+      } catch (e) { throw new Error(e?.response?.data?.message || e.message || 'خطا') }
     },
     async saveSystem({ commit, rootState }, payload) {
       const r = await axios.post(`${apiHerasatUrl}/System/AdminAdd`, payload, { headers: authHeaders(rootState) })
@@ -93,7 +121,7 @@ export default {
     },
     async saveRole({ commit, rootState }, payload) {
       const method = payload.id ? 'put' : 'post'
-      const url = payload.id
+      const url    = payload.id
         ? `${apiHerasatUrl}/Admin/UpdateRole/${payload.id}`
         : `${apiHerasatUrl}/Admin/CreateRole`
       const r = await axios[method](url, payload, { headers: authHeaders(rootState) })
@@ -104,8 +132,7 @@ export default {
       commit('removeRole', id)
     },
     async updateUserRoles({ rootState }, { userId, roles }) {
-      await axios.post(`${apiHerasatUrl}/Admin/UpdateUserRoles`,
-        { userId, roles }, { headers: authHeaders(rootState) })
+      await axios.post(`${apiHerasatUrl}/Admin/UpdateUserRoles`, { userId, roles }, { headers: authHeaders(rootState) })
     },
     async fetchProvinces({ commit, rootState }) {
       try {
@@ -115,30 +142,43 @@ export default {
     },
     async fetchRegions({ rootState }, province_code) {
       const r = await axios.get(`${apiHerasatUrl}/Admin/GetRegions`, {
-        params: { province_code },
+        params:  { province_code },
         headers: authHeaders(rootState),
       })
       return r.data?.data ?? []
     },
-    async setProjectManager({ rootState }, { national_code, system_code, zone_type }) {
-      const r = await axios.post(`${apiHerasatUrl}/Admin/SetProjectManager`,
-        { national_code, system_code, zone_type }, { headers: authHeaders(rootState) })
-      if (!r.data?.status) throw new Error(r.data?.message || 'خطا')
+    // body: {national_code, system_code, zone_type, province_code, region_code}
+    async setProjectManager({ rootState }, payload) {
+      try {
+        const r = await axios.post(`${apiHerasatUrl}/Admin/SetProjectManager`, payload, { headers: authHeaders(rootState) })
+        if (!r.data?.status) throw new Error(r.data?.message || 'خطا')
+      } catch (e) { throw new Error(e?.response?.data?.message || e.message || 'خطا') }
     },
-    async removeProjectManager({ rootState }, { system_code, zone_type }) {
-      const r = await axios.post(`${apiHerasatUrl}/Admin/RemoveProjectManager`,
-        { system_code, zone_type }, { headers: authHeaders(rootState) })
-      if (!r.data?.status) throw new Error(r.data?.message || 'خطا')
+    // body: {system_code, zone_type, province_code, region_code}
+    async removeProjectManager({ rootState }, payload) {
+      try {
+        const r = await axios.post(`${apiHerasatUrl}/Admin/RemoveProjectManager`, payload, { headers: authHeaders(rootState) })
+        if (!r.data?.status) throw new Error(r.data?.message || 'خطا')
+      } catch (e) { throw new Error(e?.response?.data?.message || e.message || 'خطا') }
     },
     async setSecurityOfficer({ rootState }, payload) {
-      const r = await axios.post(`${apiHerasatUrl}/Admin/SetSecurityOfficer`,
-        payload, { headers: authHeaders(rootState) })
-      if (!r.data?.status) throw new Error(r.data?.message || 'خطا')
+      try {
+        const r = await axios.post(`${apiHerasatUrl}/Admin/SetSecurityOfficer`, payload, { headers: authHeaders(rootState) })
+        if (!r.data?.status) throw new Error(r.data?.message || 'خطا')
+      } catch (e) { throw new Error(e?.response?.data?.message || e.message || 'خطا') }
     },
     async removeSecurityOfficer({ rootState }, payload) {
-      const r = await axios.post(`${apiHerasatUrl}/Admin/RemoveSecurityOfficer`,
-        payload, { headers: authHeaders(rootState) })
-      if (!r.data?.status) throw new Error(r.data?.message || 'خطا')
+      try {
+        const r = await axios.post(`${apiHerasatUrl}/Admin/RemoveSecurityOfficer`, payload, { headers: authHeaders(rootState) })
+        if (!r.data?.status) throw new Error(r.data?.message || 'خطا')
+      } catch (e) { throw new Error(e?.response?.data?.message || e.message || 'خطا') }
+    },
+    async setUserZone({ rootState }, payload) {
+      try {
+        const r = await axios.post(`${apiHerasatUrl}/Admin/SetUserZone`, payload, { headers: authHeaders(rootState) })
+        if (!r.data?.status) throw new Error(r.data?.message || 'خطا')
+        return r.data
+      } catch (e) { throw new Error(e?.response?.data?.message || e.message || 'خطا') }
     },
   },
 }

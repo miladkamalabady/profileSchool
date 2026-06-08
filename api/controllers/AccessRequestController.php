@@ -59,8 +59,8 @@ class AccessRequestController {
             ':rfn'   => trim($b['requester_full_name']     ?? '') ?: ($user['first_name'] . ' ' . $user['last_name']),
             ':rpc'   => trim($b['requester_personnel_code'] ?? '') ?: ($user['personnel_code'] ?? ''),
             ':rpos'  => trim($b['requester_position']      ?? '') ?: ($user['position']       ?? ''),
-            ':rprov' => trim($b['requester_province']      ?? '') ?: ($user['province']       ?? ''),
-            ':rreg'  => trim($b['requester_region']        ?? '') ?: ($user['region']         ?? ''),
+            ':rprov' => trim($b['requester_province']      ?? '') ?: ($user['province_code']  ?? ''),
+            ':rreg'  => trim($b['requester_region']        ?? '') ?: ($user['region_code']    ?? ''),
             ':rmob'  => trim($b['requester_mobile']        ?? '') ?: ($user['mobile']         ?? ''),
             ':mnc'   => trim($b['manager_national_code']   ?? ''),
             ':mfn'   => trim($b['manager_full_name']       ?? ''),
@@ -174,7 +174,8 @@ class AccessRequestController {
      */
     public function getById() {
         requireMethod('GET');
-        requireAuth();
+        $user = requireAuth();
+        $nc   = $user['national_code'];
 
         $id = (int)getQueryParam('id', 0);
         if (!$id) errorResponse('شناسه درخواست الزامی است');
@@ -185,6 +186,61 @@ class AccessRequestController {
         $stmt->execute([':id' => $id]);
         $row = $stmt->fetch();
         if (!$row) errorResponse('درخواست یافت نشد', 404);
+
+        // ── بررسی دسترسی ──
+        $allowed  = false;
+        $reqProv  = $row['requester_province'] ?? '';
+        $reqReg   = $row['requester_region']   ?? '';
+
+        // ۱. متقاضی خودش
+        if ($row['requester_national_code'] === $nc) $allowed = true;
+
+        // ۲. مدیر بالادستی ثبت‌شده در فرم
+        if (!$allowed && $row['manager_national_code'] === $nc) $allowed = true;
+
+        // ۳. مدیر از جدول user_managers
+        if (!$allowed) {
+            $um = $db->prepare("SELECT 1 FROM user_managers WHERE national_code=:req AND manager_national_code=:nc LIMIT 1");
+            $um->execute([':req' => $row['requester_national_code'], ':nc' => $nc]);
+            if ($um->fetch()) $allowed = true;
+        }
+
+        // ۴. سوپر ادمین یا ادمین با zone مرتبط
+        if (!$allowed) {
+            if ((int)$user['is_admin']) {
+                $allowed = true;
+            } else {
+                $aa = $db->prepare("SELECT level, province_code, region_code FROM admin_assignments WHERE national_code=:nc");
+                $aa->execute([':nc' => $nc]);
+                foreach ($aa->fetchAll(PDO::FETCH_ASSOC) as $a) {
+                    if ($a['level'] === 'headquarter') { $allowed = true; break; }
+                    if ($a['level'] === 'province' && $a['province_code'] === $reqProv) { $allowed = true; break; }
+                    if ($a['level'] === 'region'   && $a['province_code'] === $reqProv && $a['region_code'] === $reqReg) { $allowed = true; break; }
+                }
+            }
+        }
+
+        // ۵. مدیر پروژه این سامانه
+        if (!$allowed) {
+            $pm = $db->prepare("SELECT 1 FROM system_managers WHERE national_code=:nc AND system_code=:sc LIMIT 1");
+            $pm->execute([':nc' => $nc, ':sc' => $row['system_code']]);
+            if ($pm->fetch()) $allowed = true;
+        }
+
+        // ۶. مسئول حراست مرتبط با zone درخواست
+        if (!$allowed) {
+            $so = $db->prepare("
+                SELECT 1 FROM security_officers
+                WHERE national_code=:nc
+                  AND (province='' OR province=:prov)
+                  AND (region=''   OR region=:reg)
+                LIMIT 1
+            ");
+            $so->execute([':nc' => $nc, ':prov' => $reqProv, ':reg' => $reqReg]);
+            if ($so->fetch()) $allowed = true;
+        }
+
+        if (!$allowed) errorResponse('دسترسی به این درخواست مجاز نیست', 403);
 
         $hStmt = $db->prepare("
             SELECT step, role_name, approver_national_code, approver_name,

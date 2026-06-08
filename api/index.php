@@ -57,8 +57,13 @@ try {
         case '/Admin/RemoveProjectManager': $admin->removeProjectManager(); break;
         case '/Admin/SetSecurityOfficer':   $admin->setSecurityOfficer();   break;
         case '/Admin/RemoveSecurityOfficer':$admin->removeSecurityOfficer();break;
-        case '/Admin/GetProvinces':         $admin->getProvinces();         break;
-        case '/Admin/GetRegions':           $admin->getRegions();           break;
+        case '/Admin/GetProvinces':            $admin->getProvinces();            break;
+        case '/Admin/GetRegions':              $admin->getRegions();              break;
+        case '/Admin/GetMyAdminInfo':          $admin->getMyAdminInfo();          break;
+        case '/Admin/GetAdminAssignments':     $admin->getAdminAssignments();     break;
+        case '/Admin/SetAdminAssignment':      $admin->setAdminAssignment();      break;
+        case '/Admin/RemoveAdminAssignment':   $admin->removeAdminAssignment();   break;
+        case '/Admin/SetUserZone':             $admin->setUserZone();             break;
 
         // ===== مسئولین حراست =====
         case '/Security/GetOfficer': (new SecurityController())->getOfficer(); break;

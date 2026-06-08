@@ -3,7 +3,10 @@ import { getCurrentUser } from '../../utils'
 import axios from 'axios'
 
 function buildUser(herasatData) {
-  const h = herasatData.user || {}
+  const h          = herasatData.user || {}
+  const isSuperAdmin = !!(h.is_admin || herasatData.is_admin)
+  // ادمین استانی/منطقه‌ای هم باید به پنل ادمین دسترسی داشته باشند
+  const isAnyAdmin   = !!(h.is_any_admin || herasatData.is_any_admin) || isSuperAdmin
   return {
     token:         herasatData.token,
     nationalCode:  h.national_code,
@@ -12,11 +15,12 @@ function buildUser(herasatData) {
     lastName:      h.last_name,
     position:      h.position,
     personnelCode: h.personnel_code,
-    province:      h.province,
-    region:        h.region,
+    provinceCode:  h.province_code,
+    regionCode:    h.region_code,
     mobile:        h.mobile,
-    isAdmin:       !!(h.is_admin || herasatData.is_admin),
-    roles:         (h.is_admin || herasatData.is_admin) ? ['ADMIN'] : (h.roles || herasatData.roles || []),
+    isAdmin:       isSuperAdmin,
+    isAnyAdmin:    isAnyAdmin,
+    roles:         isAnyAdmin ? ['ADMIN'] : (h.roles || herasatData.roles || []),
   }
 }
 

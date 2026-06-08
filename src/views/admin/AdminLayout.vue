@@ -17,7 +17,7 @@
           <span class="ad-icon">👥</span>
           <span v-if="!mini" class="ad-label">مدیریت کاربران</span>
         </router-link>
-        <router-link :to="{ name: 'adminSystems' }" class="ad-nav-item" active-class="ad-active">
+        <router-link v-if="isSuperAdmin" :to="{ name: 'adminSystems' }" class="ad-nav-item" active-class="ad-active">
           <span class="ad-icon">🖥</span>
           <span v-if="!mini" class="ad-label">مدیریت سامانه‌ها</span>
         </router-link>
@@ -40,6 +40,8 @@
         <span class="ad-page-title">{{ $route.meta.title || 'پنل مدیریت' }}</span>
         <div class="ad-topbar-right">
           <span v-if="currentUser" class="ad-user-name">{{ currentUser.fullName }}</span>
+          <span v-if="currentUser && currentUser.isAdmin"         class="ad-role-badge ad-role-super">سوپر ادمین</span>
+          <span v-else-if="currentUser && currentUser.isAnyAdmin" class="ad-role-badge ad-role-admin">ادمین</span>
           <button class="ad-back-btn" @click="$router.push('/access-request')">
             ← بازگشت به سامانه
           </button>
@@ -61,6 +63,7 @@ export default {
   data() { return { mini: false } },
   computed: {
     ...mapGetters(['currentUser']),
+    isSuperAdmin() { return !!(this.currentUser?.isAdmin) },
   },
 }
 </script>
@@ -142,6 +145,9 @@ export default {
 .ad-page-title { font-size: 16px; font-weight: 600; color: #1a2236; }
 .ad-topbar-right { display: flex; align-items: center; gap: 16px; }
 .ad-user-name { font-size: 14px; color: #4a5568; }
+.ad-role-badge { font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 20px; white-space: nowrap; }
+.ad-role-super { background: #fee2e2; color: #991b1b; }
+.ad-role-admin { background: #dbeafe; color: #1e40af; }
 .ad-back-btn {
   padding: 6px 14px; background: #f0f2f5;
   border: 1px solid #d1d5db; border-radius: 6px;

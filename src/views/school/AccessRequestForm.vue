@@ -92,11 +92,11 @@
         </div>
         <div class="form-field-group border-start">
           <span class="field-label">استان:</span>
-          <span class="field-value">{{ requester.province }}</span>
+          <span class="field-value">{{ requester.provinceCode || '—' }}</span>
         </div>
         <div class="form-field-group">
           <span class="field-label">منطقه:</span>
-          <span class="field-value">{{ requester.region }}</span>
+          <span class="field-value">{{ requester.regionCode || '—' }}</span>
         </div>
       </div>
 
@@ -203,8 +203,9 @@
             <span v-if="managerNcError" class="manager-nc-error-txt">{{ managerNcError }}</span>
           </template>
           <template v-else>
-            <span class="field-value">{{ managerFullName || '—' }}</span>
-            <span v-if="managerIsManual" class="manager-manual-badge">ورود دستی</span>
+            <span class="field-value">{{ managerFullName || (managerNotFoundWarning ? managernational_id : '—') }}</span>
+            <span v-if="managerIsManual && !managerNotFoundWarning" class="manager-manual-badge">ورود دستی</span>
+            <span v-if="managerNotFoundWarning" class="manager-warn-badge">⚠ یافت نشد — پس از ثبت باید تکمیل شود</span>
           </template>
         </div>
         <div class="form-field-group">
@@ -303,6 +304,7 @@ export default {
       managerPosition: '',
       loadingManager: false,
       managerNotFound: false,
+      managerNotFoundWarning: false,
       managerNcInput: '',
       managerNcError: '',
       managerLookingUp: false,
@@ -321,8 +323,8 @@ export default {
         nationalCode:  u.nationalCode  || u.national_code  || u.national_id || '',
         personnelCode: u.personnelCode || u.personnel_code              || '',
         position:      u.position      || u.post                        || '',
-        province:      u.province      || u.ostan                       || '',
-        region:        u.region        || u.mantaghe                    || '',
+        provinceCode:  u.provinceCode  || u.province_code               || '',
+        regionCode:    u.regionCode    || u.region_code                 || '',
         mobile:        u.mobile        || u.Mobile                      || '',
       }
     },
@@ -347,6 +349,7 @@ export default {
     this.form.letterDate   = todayJalali()
     this.form.letterNumber = generateLetterNumber()
     this.loadSystems()
+    this.refreshUser()
   },
   watch: {
     // به محض اینکه currentUser از store لود شد، مشخصات و مدیر را دریافت کن
@@ -374,6 +377,25 @@ export default {
     },
   },
   methods: {
+    async refreshUser() {
+      const token = this.currentUser?.token
+      if (!token) return
+      try {
+        const res = await axios.get(`${apiHerasatUrl}/User/Me`, {
+          headers: { Authorization: `Bearer ${token}` }
+        })
+        if (res.data?.status) {
+          const u = res.data.user
+          const updated = {
+            ...this.currentUser,
+            provinceCode: u.province_code || '',
+            regionCode:   u.region_code   || '',
+          }
+          this.$store.commit('setUser', updated)
+        }
+      } catch { /* اگر خطا بود همان localStorage استفاده می‌شه */ }
+    },
+
     async loadSystems() {
       
       this.loadingSystems = true
@@ -411,9 +433,10 @@ export default {
     async loadManager() {
       const nc = this.requester.nationalCode
       if (!nc) return
-      this.loadingManager  = true
-      this.managerNotFound = false
-      this.managerIsManual = false
+      this.loadingManager        = true
+      this.managerNotFound       = false
+      this.managerNotFoundWarning = false
+      this.managerIsManual       = false
       try {
         const res = await axios.get(`${apiHerasatUrl}/User/GetManager`, {
           params: { national_code: nc }
@@ -443,16 +466,27 @@ export default {
         })
         if (res.data?.status && res.data.user) {
           const u = res.data.user
-          this.managernational_id = nc
-          this.managerFullName    = u.full_name || ''
-          this.managerPosition    = u.position  || ''
-          this.managerIsManual    = true
-          this.managerNotFound    = false
+          this.managernational_id     = nc
+          this.managerFullName        = u.full_name || ''
+          this.managerPosition        = u.position  || ''
+          this.managerIsManual        = true
+          this.managerNotFound        = false
+          this.managerNotFoundWarning = false
         } else {
-          this.managerNcError = 'کاربری با این کدملی در سیستم یافت نشد'
+          this.managernational_id     = nc
+          this.managerFullName        = ''
+          this.managerPosition        = ''
+          this.managerIsManual        = true
+          this.managerNotFound        = false
+          this.managerNotFoundWarning = true
         }
       } catch {
-        this.managerNcError = 'کاربری با این کدملی در سیستم یافت نشد'
+        this.managernational_id     = nc
+        this.managerFullName        = ''
+        this.managerPosition        = ''
+        this.managerIsManual        = true
+        this.managerNotFound        = false
+        this.managerNotFoundWarning = true
       } finally {
         this.managerLookingUp = false
       }
@@ -478,8 +512,8 @@ export default {
           requester_full_name:      this.requester.fullName,
           requester_personnel_code: this.requester.personnelCode,
           requester_position:       this.requester.position,
-          requester_province:       this.requester.province,
-          requester_region:         this.requester.region,
+          requester_province:       this.requester.provinceCode,
+          requester_region:         this.requester.regionCode,
           requester_mobile:         this.requester.mobile,
           manager_national_code:    this.managernational_id,
           manager_full_name:        this.managerFullName,
@@ -733,6 +767,16 @@ export default {
   border: 1px solid #fcd34d;
   border-radius: 4px;
   padding: 2px 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.manager-warn-badge {
+  font-size: 11px;
+  background: #fff7ed;
+  color: #c2410c;
+  border: 1px solid #fb923c;
+  border-radius: 4px;
+  padding: 2px 8px;
   white-space: nowrap;
   flex-shrink: 0;
 }

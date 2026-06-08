@@ -137,10 +137,10 @@ class SystemController {
         ]);
     }
 
-    // GET /System/AdminGetAll — لیست همه سامانه‌ها با تعداد درخواست (فقط ادمین)
+    // GET /System/AdminGetAll — لیست همه سامانه‌ها با تعداد درخواست (همه ادمین‌ها برای تخصیص PM)
     public function adminGetAll() {
         requireMethod('GET');
-        requireAdmin();
+        requireAnyAdmin();
 
         $stmt = getDB()->prepare("
             SELECT s.id, s.code, s.name, s.gateway, s.is_active,

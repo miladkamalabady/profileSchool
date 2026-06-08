@@ -3,7 +3,7 @@
     <!-- ── نوار ابزار ── -->
     <div class="rm-toolbar">
       <input v-model="search" class="rm-input" placeholder="جستجو (نام سامانه، نقش)..." />
-      <button class="rm-btn rm-btn-primary" @click="openAdd">+ افزودن نقش</button>
+      <button v-if="isSuperAdmin" class="rm-btn rm-btn-primary" @click="openAdd">+ افزودن نقش</button>
       <button class="rm-btn" @click="load">🔄 به‌روزرسانی</button>
     </div>
 
@@ -32,8 +32,10 @@
               <td><code class="rm-code">{{ role.code || role.roleCode || '—' }}</code></td>
               <td>{{ role.description || '—' }}</td>
               <td class="rm-actions">
-                <button class="rm-btn rm-btn-sm" @click="openEdit(role)">✏</button>
-                <button class="rm-btn rm-btn-sm rm-btn-danger" @click="confirmDelete(role)">🗑</button>
+                <template v-if="isSuperAdmin">
+                  <button class="rm-btn rm-btn-sm" @click="openEdit(role)">✏</button>
+                  <button class="rm-btn rm-btn-sm rm-btn-danger" @click="confirmDelete(role)">🗑</button>
+                </template>
               </td>
             </tr>
           </tbody>
@@ -42,7 +44,7 @@
     </div>
 
     <!-- ── مودال افزودن/ویرایش ── -->
-    <div v-if="showModal" class="rm-overlay" @click.self="closeModal">
+    <div v-if="showModal && isSuperAdmin" class="rm-overlay" @click.self="closeModal">
       <div class="rm-modal">
         <div class="rm-modal-title">{{ form.id ? 'ویرایش نقش' : 'افزودن نقش جدید' }}</div>
         <div class="rm-form">
@@ -77,7 +79,7 @@
     </div>
 
     <!-- ── مودال حذف ── -->
-    <div v-if="deleteTarget" class="rm-overlay" @click.self="deleteTarget = null">
+    <div v-if="deleteTarget && isSuperAdmin" class="rm-overlay" @click.self="deleteTarget = null">
       <div class="rm-modal rm-modal-sm">
         <div class="rm-modal-title">حذف نقش</div>
         <p class="rm-confirm-msg">آیا از حذف نقش <strong>{{ deleteTarget.name }}</strong> اطمینان دارید؟</p>
@@ -112,7 +114,9 @@ export default {
       systems: 'admin/systems',
       loading: 'admin/loading',
       error: 'admin/error',
+      currentUser: 'currentUser',
     }),
+    isSuperAdmin() { return !!(this.currentUser?.isAdmin) },
     filtered() {
       if (!this.search) return this.list
       const q = this.search.toLowerCase()

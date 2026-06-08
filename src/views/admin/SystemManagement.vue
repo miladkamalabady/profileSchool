@@ -3,7 +3,7 @@
     <!-- ── نوار ابزار ── -->
     <div class="sm-toolbar">
       <input v-model="search" class="sm-input" placeholder="جستجو (نام سامانه)..." />
-      <button class="sm-btn sm-btn-primary" @click="openAdd">+ افزودن سامانه</button>
+      <button v-if="isSuperAdmin" class="sm-btn sm-btn-primary" @click="openAdd">+ افزودن سامانه</button>
       <button class="sm-btn" @click="load">🔄 به‌روزرسانی</button>
     </div>
 
@@ -38,6 +38,7 @@
               <td><span :class="['sm-badge', sys.is_active != 0 ? 'sm-badge-active' : 'sm-badge-inactive']">{{ sys.is_active != 0 ? 'فعال' : 'غیرفعال' }}</span></td>
               <td class="sm-actions">
                 <button
+                  v-if="isSuperAdmin"
                   class="sm-btn sm-btn-sm sm-btn-danger"
                   @click="confirmDelete(sys)"
                   :disabled="sys.request_count > 0"
@@ -111,7 +112,8 @@ export default {
     }
   },
   computed: {
-    ...mapGetters({ list: 'admin/systems', loading: 'admin/loading', error: 'admin/error' }),
+    ...mapGetters({ list: 'admin/systems', loading: 'admin/loading', error: 'admin/error', currentUser: 'currentUser' }),
+    isSuperAdmin() { return !!(this.currentUser?.isAdmin) },
     filtered() {
       if (!this.search) return this.list
       const q = this.search.toLowerCase()

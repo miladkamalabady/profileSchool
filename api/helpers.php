@@ -66,3 +66,43 @@ function requireAdmin(): array {
     if (!(int)$user['is_admin']) errorResponse('دسترسی مجاز نیست', 403);
     return $user;
 }
+
+// اجازه به هر سطح ادمین (سوپر ادمین، ادمین ستاد، ادمین استان، ادمین منطقه)
+function requireAnyAdmin(): array {
+    $user = requireAuth();
+    $nc   = $user['national_code'];
+    if ((int)$user['is_admin']) {
+        return ['nc' => $nc, 'is_superadmin' => true, 'assignments' => []];
+    }
+    $stmt = getDB()->prepare("SELECT level, province_code, region_code FROM admin_assignments WHERE national_code = :nc");
+    $stmt->execute([':nc' => $nc]);
+    $assignments = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    if (!count($assignments)) errorResponse('دسترسی ادمین لازم است', 403);
+    return ['nc' => $nc, 'is_superadmin' => false, 'assignments' => $assignments];
+}
+
+// آیا کاربر می‌تواند PM/SO در این حوزه را مدیریت کند؟
+// سوپر: همه / ادمین ستاد: همه / ادمین استان: استان خود + مناطق آن / ادمین منطقه: منطقه خود
+function callerCanManageZone(array $caller, string $zone_type, string $province_code = '', string $region_code = ''): bool {
+    if ($caller['is_superadmin']) return true;
+    foreach ($caller['assignments'] as $a) {
+        if ($a['level'] === 'headquarter') return true;
+        if ($a['level'] === 'province' && $a['province_code'] === $province_code) {
+            if ($zone_type === 'province') return true;
+            if ($zone_type === 'region')   return true; // استان بر کل مناطق خود کنترل دارد
+        }
+        if ($zone_type === 'region' && $a['level'] === 'region' && $a['province_code'] === $province_code && $a['region_code'] === $region_code) return true;
+    }
+    return false;
+}
+
+// آیا کاربر می‌تواند ادمین در این سطح را تخصیص دهد؟
+// سوپر: همه / ادمین ستاد: استان و منطقه / ادمین استان: منطقه در استان خود
+function callerCanAssignAdmin(array $caller, string $level, string $province_code = '', string $region_code = ''): bool {
+    if ($caller['is_superadmin']) return true;
+    foreach ($caller['assignments'] as $a) {
+        if ($a['level'] === 'headquarter' && in_array($level, ['province', 'region'])) return true;
+        if ($a['level'] === 'province' && $level === 'region' && $a['province_code'] === $province_code) return true;
+    }
+    return false;
+}

@@ -7,7 +7,7 @@ class UserController {
 
     /**
      * POST /User/SSOLogin
-     * body: { national_code, first_name, last_name, position, personnel_code, province, region, mobile }
+     * body: { national_code, first_name, last_name, position, personnel_code, province_code, region_code, mobile }
      * اگر کاربر وجود داشت اطلاعاتش به‌روز می‌شه، وگرنه ثبت می‌شه
      * در هر صورت توکن جدید برمی‌گرده
      */
@@ -21,8 +21,8 @@ class UserController {
         $lastName       = trim($body['last_name']       ?? '');
         $position       = trim($body['position']        ?? '');
         $personnelCode  = trim($body['personnel_code']  ?? '');
-        $province       = trim($body['province']        ?? '');
-        $region         = trim($body['region']          ?? '');
+        $provinceCode   = trim($body['province_code']   ?? '');
+        $regionCode     = trim($body['region_code']     ?? '');
         $mobile         = trim($body['mobile']          ?? '');
 
         if (!$nationalCode || !$firstName || !$lastName)
@@ -41,43 +41,30 @@ class UserController {
         if ($existing) {
             $db->prepare("
                 UPDATE users SET
-                    first_name     = :fn,
-                    last_name      = :ln,
-                    position       = :pos,
-                    personnel_code = :pc,
-                    province       = :prov,
-                    region         = :reg,
-                    mobile         = :mob,
-                    token          = :token,
-                    last_login     = NOW()
+                    first_name = :fn, last_name = :ln, position = :pos,
+                    personnel_code = :pc, province_code = :pcode, region_code = :rcode,
+                    mobile = :mob, token = :token, last_login = NOW()
                 WHERE national_code = :nc
             ")->execute([
-                ':fn'    => $firstName,
-                ':ln'    => $lastName,
-                ':pos'   => $position,
-                ':pc'    => $personnelCode,
-                ':prov'  => $province,
-                ':reg'   => $region,
-                ':mob'   => $mobile,
-                ':token' => $token,
+                ':fn'    => $firstName,  ':ln'    => $lastName,
+                ':pos'   => $position,   ':pc'    => $personnelCode,
+                ':pcode' => $provinceCode, ':rcode' => $regionCode,
+                ':mob'   => $mobile,     ':token' => $token,
                 ':nc'    => $nationalCode,
             ]);
             $userId = $existing['id'];
         } else {
             $db->prepare("
                 INSERT INTO users
-                    (national_code, first_name, last_name, position, personnel_code, province, region, mobile, token, last_login)
+                    (national_code, first_name, last_name, position, personnel_code,
+                     province_code, region_code, mobile, token, last_login)
                 VALUES
-                    (:nc, :fn, :ln, :pos, :pc, :prov, :reg, :mob, :token, NOW())
+                    (:nc, :fn, :ln, :pos, :pc, :pcode, :rcode, :mob, :token, NOW())
             ")->execute([
-                ':nc'    => $nationalCode,
-                ':fn'    => $firstName,
-                ':ln'    => $lastName,
-                ':pos'   => $position,
-                ':pc'    => $personnelCode,
-                ':prov'  => $province,
-                ':reg'   => $region,
-                ':mob'   => $mobile,
+                ':nc'    => $nationalCode, ':fn'    => $firstName,
+                ':ln'    => $lastName,     ':pos'   => $position,
+                ':pc'    => $personnelCode,':pcode' => $provinceCode,
+                ':rcode' => $regionCode,   ':mob'   => $mobile,
                 ':token' => $token,
             ]);
             $userId = (int)$db->lastInsertId();
@@ -94,8 +81,8 @@ class UserController {
                 'full_name'     => $firstName . ' ' . $lastName,
                 'position'      => $position,
                 'personnel_code'=> $personnelCode,
-                'province'      => $province,
-                'region'        => $region,
+                'province_code' => $provinceCode,
+                'region_code'   => $regionCode,
                 'mobile'        => $mobile,
             ],
         ]);
@@ -119,8 +106,8 @@ class UserController {
                 'full_name'      => $user['first_name'] . ' ' . $user['last_name'],
                 'position'       => $user['position'],
                 'personnel_code' => $user['personnel_code'],
-                'province'       => $user['province'],
-                'region'         => $user['region'],
+                'province_code'  => $user['province_code'] ?? '',
+                'region_code'    => $user['region_code']   ?? '',
                 'mobile'         => $user['mobile'],
                 'is_admin'       => (bool)$user['is_admin'],
             ],
@@ -150,10 +137,16 @@ class UserController {
         $db->prepare("UPDATE users SET token = :token, last_login = NOW() WHERE national_code = :nc")
            ->execute([':token' => $token, ':nc' => $nationalCode]);
 
+        // بررسی نقش ادمین: سوپر ادمین یا ادمین استان/منطقه
+        $aStmt = $db->prepare("SELECT COUNT(*) FROM admin_assignments WHERE national_code = :nc");
+        $aStmt->execute([':nc' => $nationalCode]);
+        $isAnyAdmin = (bool)$user['is_admin'] || ((int)$aStmt->fetchColumn() > 0);
+
         jsonResponse([
-            'status' => true,
-            'token'  => $token,
-            'user'   => [
+            'status'       => true,
+            'token'        => $token,
+            'is_any_admin' => $isAnyAdmin,
+            'user'         => [
                 'id'             => (int)$user['id'],
                 'national_code'  => $user['national_code'],
                 'first_name'     => $user['first_name'],
@@ -161,10 +154,11 @@ class UserController {
                 'full_name'      => $user['first_name'] . ' ' . $user['last_name'],
                 'position'       => $user['position'],
                 'personnel_code' => $user['personnel_code'],
-                'province'       => $user['province'],
-                'region'         => $user['region'],
+                'province_code'  => $user['province_code'] ?? '',
+                'region_code'    => $user['region_code']   ?? '',
                 'mobile'         => $user['mobile'],
                 'is_admin'       => (bool)$user['is_admin'],
+                'is_any_admin'   => $isAnyAdmin,
             ],
         ]);
     }
@@ -198,8 +192,6 @@ class UserController {
                 'full_name'      => $user['first_name'] . ' ' . $user['last_name'],
                 'position'       => $user['position'],
                 'personnel_code' => $user['personnel_code'],
-                'province'       => $user['province'],
-                'region'         => $user['region'],
                 'mobile'         => $user['mobile'],
             ],
         ]);

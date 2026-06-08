@@ -50,6 +50,7 @@ CREATE TABLE `access_requests` (
   `manager_national_code` varchar(10) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT 'کدملی مدیر بالادستی',
   `manager_full_name` varchar(200) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
   `manager_position` varchar(200) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+  `manager_is_manual` tinyint(1) UNSIGNED NOT NULL DEFAULT 0 COMMENT '1=مدیر به‌صورت دستی وارد شده',
   `status` enum('pending','approved','rejected') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'pending',
   `current_step` tinyint(3) UNSIGNED NOT NULL DEFAULT 0 COMMENT '0=مدیر مستقیم 1=مدیر پروژه 2=حراست',
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
@@ -193,8 +194,8 @@ CREATE TABLE `users` (
   `last_name` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'نام خانوادگی',
   `position` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'پست سازمانی',
   `personnel_code` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'کدپرسنلی',
-  `province` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'استان',
-  `region` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'منطقه',
+  `province_code` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'کد استان',
+  `region_code` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'کد منطقه',
   `mobile` varchar(15) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'موبایل',
   `token` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'توکن جلسه',
   `last_login` datetime DEFAULT NULL,
@@ -206,11 +207,11 @@ CREATE TABLE `users` (
 -- Dumping data for table `users`
 --
 
-INSERT INTO `users` (`id`, `national_code`, `first_name`, `last_name`, `position`, `personnel_code`, `province`, `region`, `mobile`, `token`, `last_login`, `created_at`, `updated_at`) VALUES
-(1, '0534921973', 'میلاد', 'فراهانی', 'کارشناس بهبودکیفیت و توسعه برنامه های آموزشی نوین وهوشمند سازی مدارس', '96304232', 'ستاد', 'فناوری', '09186283451', '0240a9a28ba8a35b23f345d15fb1833fb8988d44f96b5fd681a44236b8c628d0', '2026-06-07 02:29:39', '2026-06-07 01:02:28', '2026-06-07 02:29:39'),
-(2, '1111111111', 'بهامین', 'تختایی', 'معاون فضای مجازی', '96304232', 'ستاد', 'فناوری', '09186283451', '264020f9ba5e5a568e6d7f9a6ce9b971879b972a7d1d579ed58db681b60f27b9', '2026-06-07 02:13:51', '2026-06-07 01:02:28', '2026-06-07 02:13:51'),
-(3, '2222222222', 'مدیر پروژه', 'تستی', 'سطح منطقه', '96304232', 'ستاد', 'فناوری', '09186283451', 'ab10ed51390796699d5f6a7c71c55b0c28e3a511df62bf55e904a1b261b3bad7', '2026-06-07 02:24:49', '2026-06-07 01:02:28', '2026-06-07 02:24:49'),
-(4, '3333333333', 'مسئول حراست', 'تستی', 'سطح منطقه', '96304232', 'ستاد', 'فناوری', '09186283451', '96b55bf271dca14818f6b8dc44a8a375ef15f442b1a1a88fa1fe206dfcd0fc2d', '2026-06-07 02:25:13', '2026-06-07 01:02:28', '2026-06-07 02:25:13');
+INSERT INTO `users` (`id`, `national_code`, `first_name`, `last_name`, `position`, `personnel_code`, `province_code`, `region_code`, `mobile`, `token`, `last_login`, `created_at`, `updated_at`) VALUES
+(1, '0534921973', 'میلاد', 'فراهانی', 'کارشناس بهبودکیفیت و توسعه برنامه های آموزشی نوین وهوشمند سازی مدارس', '96304232', NULL, NULL, '09186283451', '0240a9a28ba8a35b23f345d15fb1833fb8988d44f96b5fd681a44236b8c628d0', '2026-06-07 02:29:39', '2026-06-07 01:02:28', '2026-06-07 02:29:39'),
+(2, '1111111111', 'بهامین', 'تختایی', 'معاون فضای مجازی', '96304232', NULL, NULL, '09186283451', '264020f9ba5e5a568e6d7f9a6ce9b971879b972a7d1d579ed58db681b60f27b9', '2026-06-07 02:13:51', '2026-06-07 01:02:28', '2026-06-07 02:13:51'),
+(3, '2222222222', 'مدیر پروژه', 'تستی', 'سطح منطقه', '96304232', NULL, NULL, '09186283451', 'ab10ed51390796699d5f6a7c71c55b0c28e3a511df62bf55e904a1b261b3bad7', '2026-06-07 02:24:49', '2026-06-07 01:02:28', '2026-06-07 02:24:49'),
+(4, '3333333333', 'مسئول حراست', 'تستی', 'سطح منطقه', '96304232', NULL, NULL, '09186283451', '96b55bf271dca14818f6b8dc44a8a375ef15f442b1a1a88fa1fe206dfcd0fc2d', '2026-06-07 02:25:13', '2026-06-07 01:02:28', '2026-06-07 02:25:13');
 
 -- --------------------------------------------------------
 
