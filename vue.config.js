@@ -23,11 +23,17 @@ module.exports = {
     open: true,
     overlay: { warnings: false, errors: true },
     publicPath: '/',
-    port: 2000, 
+    port: 2000,
     quiet: true,
     watchOptions: {
       poll: false,
       ignored: /node_modules/
+    },
+    proxy: {
+      '/apiherasat': {
+        target: 'http://localhost',
+        changeOrigin: true
+      }
     }
   },
   css: {

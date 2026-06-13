@@ -76,6 +76,12 @@ const routes = [
         component: () => import("./views/admin/RoleManagement"),
         meta: { title: 'مدیریت نقش سامانه‌ها', loginRequired: true, roles: ['ADMIN'] },
       },
+      {
+        path: "notifications",
+        name: "adminNotifications",
+        component: () => import("./views/admin/NotificationSettings"),
+        meta: { title: 'تنظیمات اطلاع‌رسانی', loginRequired: true, roles: ['ADMIN'] },
+      },
     ],
   },
 

@@ -25,6 +25,10 @@
           <span class="ad-icon">🔑</span>
           <span v-if="!mini" class="ad-label">نقش سامانه‌ها</span>
         </router-link>
+        <router-link v-if="isSuperAdmin" :to="{ name: 'adminNotifications' }" class="ad-nav-item" active-class="ad-active">
+          <span class="ad-icon">🔔</span>
+          <span v-if="!mini" class="ad-label">اطلاع‌رسانی بله</span>
+        </router-link>
       </nav>
 
       <div class="ad-sidebar-footer">

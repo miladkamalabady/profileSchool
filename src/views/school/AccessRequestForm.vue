@@ -92,11 +92,11 @@
         </div>
         <div class="form-field-group border-start">
           <span class="field-label">استان:</span>
-          <span class="field-value">{{ requester.provinceCode || '—' }}</span>
+          <span class="field-value">{{ requester.provinceName || requester.provinceCode || '—' }}</span>
         </div>
         <div class="form-field-group">
           <span class="field-label">منطقه:</span>
-          <span class="field-value">{{ requester.regionCode || '—' }}</span>
+          <span class="field-value">{{ requester.regionName || requester.regionCode || '—' }}</span>
         </div>
       </div>
 
@@ -325,6 +325,8 @@ export default {
         position:      u.position      || u.post                        || '',
         provinceCode:  u.provinceCode  || u.province_code               || '',
         regionCode:    u.regionCode    || u.region_code                 || '',
+        provinceName:  u.provinceName  || u.province_name               || '',
+        regionName:    u.regionName    || u.region_name                 || '',
         mobile:        u.mobile        || u.Mobile                      || '',
       }
     },
@@ -388,8 +390,10 @@ export default {
           const u = res.data.user
           const updated = {
             ...this.currentUser,
-            provinceCode: u.province_code || '',
-            regionCode:   u.region_code   || '',
+            provinceCode:  u.province_code  || '',
+            regionCode:    u.region_code    || '',
+            provinceName:  u.province_name  || '',
+            regionName:    u.region_name    || '',
           }
           this.$store.commit('setUser', updated)
         }

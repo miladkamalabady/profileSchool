@@ -57,7 +57,6 @@ export default {
     const code = this.$route?.query?.code
 
     if (!code && !this.currentUser) return
-
     if (code) {
       await this.LoginUserSSO({ code: code })
     }

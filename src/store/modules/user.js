@@ -3,24 +3,26 @@ import { getCurrentUser } from '../../utils'
 import axios from 'axios'
 
 function buildUser(herasatData) {
-  const h          = herasatData.user || {}
-  const isSuperAdmin = !!(h.is_admin || herasatData.is_admin)
-  // ادمین استانی/منطقه‌ای هم باید به پنل ادمین دسترسی داشته باشند
-  const isAnyAdmin   = !!(h.is_any_admin || herasatData.is_any_admin) || isSuperAdmin
+  const h     = herasatData.user || {}
+  const roles = Array.isArray(h.roles) ? h.roles : (h.roles ? [h.roles] : [])
+  const isAdmin = roles.includes('ADMIN') || !!(h.is_admin || herasatData.is_admin)
+  const isAnyAdmin = isAdmin || !!(h.is_any_admin || herasatData.is_any_admin)
   return {
     token:         herasatData.token,
-    nationalCode:  h.national_code,
-    fullName:      (h.first_name || '') + ' ' + (h.last_name || ''),
-    firstName:     h.first_name,
-    lastName:      h.last_name,
-    position:      h.position,
+    nationalCode:  h.national_id || h.national_code,
+    fullName:      h.full_name || ((h.first_name || '') + ' ' + (h.last_name || '')).trim(),
+    firstName:     h.first_name || (h.full_name || '').split(' ')[0] || '',
+    lastName:      h.last_name  || (h.full_name || '').split(' ').slice(1).join(' ') || '',
+    position:      h.orgPositionDesc || h.position || '',
     personnelCode: h.personnel_code,
-    provinceCode:  h.province_code,
-    regionCode:    h.region_code,
-    mobile:        h.mobile,
-    isAdmin:       isSuperAdmin,
+    provinceCode:  h.province_code || '',
+    regionCode:    h.region_code || h.regionId || '',
+    provinceName:  h.province_name || '',
+    regionName:    h.region_name || h.regionName || '',
+    mobile:        h.mobile || '',
+    isAdmin:       isAdmin,
     isAnyAdmin:    isAnyAdmin,
-    roles:         isAnyAdmin ? ['ADMIN'] : (h.roles || herasatData.roles || []),
+    roles:         isAnyAdmin ? ['ADMIN'] : roles,
   }
 }
 
@@ -64,15 +66,15 @@ export default {
     async LoginUserSSO({ commit }, payload) {
       commit('setProcessing', true)
       const nc = payload.code
-      if (!/^\d{10}$/.test(nc)) {
-        commit('setError', 'کد ملی وارد شده معتبر نیست')
-        commit('setProcessing', false)
-        return
-      }
+      // if (!/^\d{10}$/.test(nc)) {
+      //   commit('setError', 'کد ملی وارد شده معتبر نیست')
+      //   commit('setProcessing', false)
+      //   return
+      // }
       try {
         localStorage.removeItem('user')
-        const res = await axios.get(`${apiHerasatUrl}/User/GetByNationalCode`, {
-          params: { national_code: nc }
+        const res = await axios.get(`${apiHerasatUrl}/User/SSOLogin`, {
+          params: { code: nc }
         })
         if (res.data?.status) {
           commit('setUser', buildUser(res.data))
