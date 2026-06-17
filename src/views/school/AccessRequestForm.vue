@@ -54,9 +54,9 @@
       <div class="form-row-border">
         <div :class="['form-cell border-start', { 'needs-fill': currentEmptyField === 'accessZone' }]">
           <span class="cell-label">حوزه دسترسی:</span>
-          <label class="radio-label"><input type="radio" v-model="form.accessZone" value="region" /> منطقه</label>
-          <label class="radio-label"><input type="radio" v-model="form.accessZone" value="province" /> استان</label>
           <label class="radio-label"><input type="radio" v-model="form.accessZone" value="headquarter" /> ستاد</label>
+          <label class="radio-label"><input type="radio" v-model="form.accessZone" value="province" /> استان</label>
+          <label class="radio-label"><input type="radio" v-model="form.accessZone" value="region" /> منطقه</label>
         </div>
         <div :class="['form-cell border-start', { 'needs-fill': currentEmptyField === 'accessLevel' }]">
           <span class="cell-label">سطح دسترسی:</span>

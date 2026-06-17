@@ -29,10 +29,10 @@ export default (to, from, next) => {
     .filter(r => r.meta.roles)
     .flatMap(r => r.meta.roles)
 
-  if (
-    requiredRoles.length &&
-    !requiredRoles.some(r => user.roles.includes(r))
-  ) {
+  const userRoles = Array.isArray(user.roles) ? user.roles : []
+  const isAdmin   = !!(user.isAdmin || user.isAnyAdmin || userRoles.includes('ADMIN'))
+
+  if (requiredRoles.length && !requiredRoles.some(r => r === 'ADMIN' ? isAdmin : userRoles.includes(r))) {
     return next('/unauthorized')
   }
 
