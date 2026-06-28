@@ -6,7 +6,7 @@
   "private": true,
   "scripts": {
     "serve": "cross-env NODE_OPTIONS=--openssl-legacy-provider vue-cli-service serve",
-    "build": "cross-env NODE_OPTIONS=--openssl-legacy-provider vue-cli-service build"
+    "build": "vue-cli-service build"
   },
   "dependencies": {
     "@glidejs/glide": "^3.4.1",
