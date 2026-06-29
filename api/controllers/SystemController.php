@@ -24,7 +24,7 @@ class SystemController {
         ]);
     }
 
-    // GET /System/GetRoles?system_code=SYS001
+    // GET /System/GetRoles?system_code=SYS001&access_zone=region
     public function getRoles() {
         requireMethod('GET');
 
@@ -32,13 +32,28 @@ class SystemController {
         if (!$systemCode)
             errorResponse('کد سامانه الزامی است');
 
-        $stmt = getDB()->prepare("
-            SELECT role_name
-            FROM system_roles
-            WHERE system_code = :sc AND is_active = 1
-            ORDER BY id
-        ");
-        $stmt->execute([':sc' => $systemCode]);
+        $zone    = trim(getQueryParam('access_zone', ''));
+        $zoneMap = ['headquarter' => 1, 'province' => 2, 'region' => 3];
+
+        if ($zone && isset($zoneMap[$zone])) {
+            $typeId = $zoneMap[$zone];
+            $stmt   = getDB()->prepare("
+                SELECT role_name
+                FROM system_roles
+                WHERE system_code = :sc AND is_active = 1
+                  AND (UserType_Id IS NULL OR UserType_Id = :type)
+                ORDER BY id
+            ");
+            $stmt->execute([':sc' => $systemCode, ':type' => $typeId]);
+        } else {
+            $stmt = getDB()->prepare("
+                SELECT role_name
+                FROM system_roles
+                WHERE system_code = :sc AND is_active = 1
+                ORDER BY id
+            ");
+            $stmt->execute([':sc' => $systemCode]);
+        }
 
         jsonResponse([
             'status' => true,
@@ -184,6 +199,27 @@ class SystemController {
             'id' => $id, 'code' => $code, 'name' => $name,
             'gateway' => $gateway, 'is_active' => 1, 'request_count' => 0,
         ]]);
+    }
+
+    // POST /System/AdminToggle — تغییر وضعیت فعال/غیرفعال سامانه (فقط ادمین)
+    public function adminToggle() {
+        requireMethod('POST');
+        requireAdmin();
+
+        $b      = getRequestBody();
+        $id     = (int)($b['id']        ?? 0);
+        $active = (int)($b['is_active'] ?? 0) ? 1 : 0;
+        if (!$id) errorResponse('شناسه سامانه الزامی است');
+
+        $db = getDB();
+        $stmt = $db->prepare("SELECT id FROM systems WHERE id = :id LIMIT 1");
+        $stmt->execute([':id' => $id]);
+        if (!$stmt->fetch()) errorResponse('سامانه یافت نشد', 404);
+
+        $db->prepare("UPDATE systems SET is_active = :active WHERE id = :id")
+           ->execute([':active' => $active, ':id' => $id]);
+
+        jsonResponse(['status' => true, 'is_active' => $active]);
     }
 
     // POST /System/AdminDelete — حذف سامانه فقط اگر درخواستی نداشته باشد (فقط ادمین)

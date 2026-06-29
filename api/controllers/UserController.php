@@ -5,36 +5,69 @@ require_once __DIR__ . '/../helpers.php';
 
 class UserController {
 
+    private function getZoneName(PDO $db, string $code): string {
+        if (!$code) return '';
+        $stmt = $db->prepare("SELECT name FROM zones WHERE code = :code LIMIT 1");
+        $stmt->execute([':code' => $code]);
+        $row = $stmt->fetch();
+        return $row ? $row['name'] : '';
+    }
+
     /**
-     * POST /User/SSOLogin
-     * body: { national_code, first_name, last_name, position, personnel_code, province_code, region_code, mobile }
-     * اگر کاربر وجود داشت اطلاعاتش به‌روز می‌شه، وگرنه ثبت می‌شه
-     * در هر صورت توکن جدید برمی‌گرده
+     * GET /User/SSOLogin?code=<oauth_code>
+     * کد OAuth را به my1.medu.ir می‌فرسته، اطلاعات کاربر می‌گیره، upsert می‌کنه و توکن برمی‌گردونه
      */
     public function ssoLogin() {
-        requireMethod('POST');
+        requireMethod('GET');
 
-        $body = getRequestBody();
+        $code = trim(getQueryParam('code', ''));
+        if (!$code)
+            errorResponse('کد SSO الزامی است');
 
-        $nationalCode   = trim($body['national_code']   ?? '');
-        $firstName      = trim($body['first_name']      ?? '');
-        $lastName       = trim($body['last_name']       ?? '');
-        $position       = trim($body['position']        ?? '');
-        $personnelCode  = trim($body['personnel_code']  ?? '');
-        $provinceCode   = trim($body['province_code']   ?? '');
-        $regionCode     = trim($body['region_code']     ?? '');
-        $mobile         = trim($body['mobile']          ?? '');
+        $curl = curl_init();
+        curl_setopt_array($curl, [
+            CURLOPT_URL            => 'https://my1.medu.ir/api/sso/UserInfo',
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_TIMEOUT        => 10,
+            CURLOPT_CUSTOMREQUEST  => 'POST',
+            CURLOPT_POSTFIELDS     => '',
+            CURLOPT_HTTPHEADER     => [
+                'code: ' . $code,
+                'Authorization: Basic MTExOjIyMg==',
+                'Content-Length: 0'
+            ],
+        ]);
+        $response = curl_exec($curl);
+        curl_close($curl);
 
-        if (!$nationalCode || !$firstName || !$lastName)
-            errorResponse('کدملی، نام و نام خانوادگی الزامی است');
+        if ($response === false)
+            errorResponse('خطا در ارتباط با سرور SSO', 500);
 
-        if (!preg_match('/^\d{10}$/', $nationalCode))
-            errorResponse('کدملی باید ۱۰ رقم باشد');
+        $result = json_decode($response, true);
+        if (!$result || ($result['resultCode'] ?? 0) != 200)
+            errorResponse($result['data'] ?? 'خطا در احراز هویت SSO', 401);
+
+        $data          = $result['data'];
+        $nationalCode  = (string)($data['nationalID']    ?? '');
+        $firstName     = trim($data['firstName']         ?? '');
+        $lastName      = trim($data['lastName']          ?? '');
+        $position      = trim($data['orgPositionDesc']   ?? '');
+        $personnelCode = (string)($data['personnelCode'] ?? '');
+        $mobile        = trim($data['mobile']            ?? '');
+        $regionId      = (string)($data['regionId']      ?? '');
+
+        if (!$nationalCode)
+            errorResponse('کد ملی از سرور SSO دریافت نشد', 500);
+
+        // استخراج province_code و region_code از regionId
+        $regionCode   = $regionId;
+        $provinceCode = (strlen($regionId) >= 2) ? (substr($regionId, 0, -2) . '00') : '';
 
         $token = bin2hex(random_bytes(32));
         $db    = getDB();
 
-        $stmt = $db->prepare("SELECT id FROM users WHERE national_code = :nc LIMIT 1");
+        $stmt = $db->prepare("SELECT id, is_admin FROM users WHERE national_code = :nc LIMIT 1");
         $stmt->execute([':nc' => $nationalCode]);
         $existing = $stmt->fetch();
 
@@ -42,48 +75,63 @@ class UserController {
             $db->prepare("
                 UPDATE users SET
                     first_name = :fn, last_name = :ln, position = :pos,
-                    personnel_code = :pc, province_code = :pcode, region_code = :rcode,
-                    mobile = :mob, token = :token, last_login = NOW()
+                    personnel_code = :pc, mobile = :mob,
+                    province_code = :pcode, region_code = :rcode,
+                    token = :token, last_login = NOW()
                 WHERE national_code = :nc
             ")->execute([
-                ':fn'    => $firstName,  ':ln'    => $lastName,
-                ':pos'   => $position,   ':pc'    => $personnelCode,
-                ':pcode' => $provinceCode, ':rcode' => $regionCode,
-                ':mob'   => $mobile,     ':token' => $token,
+                ':fn'    => $firstName,    ':ln'    => $lastName,
+                ':pos'   => $position,     ':pc'    => $personnelCode,
+                ':mob'   => $mobile,       ':pcode' => $provinceCode,
+                ':rcode' => $regionCode,   ':token' => $token,
                 ':nc'    => $nationalCode,
             ]);
-            $userId = $existing['id'];
+            $userId  = (int)$existing['id'];
+            $isAdmin = (bool)$existing['is_admin'];
         } else {
             $db->prepare("
                 INSERT INTO users
                     (national_code, first_name, last_name, position, personnel_code,
-                     province_code, region_code, mobile, token, last_login)
+                     mobile, province_code, region_code, token, last_login)
                 VALUES
-                    (:nc, :fn, :ln, :pos, :pc, :pcode, :rcode, :mob, :token, NOW())
+                    (:nc, :fn, :ln, :pos, :pc, :mob, :pcode, :rcode, :token, NOW())
             ")->execute([
                 ':nc'    => $nationalCode, ':fn'    => $firstName,
                 ':ln'    => $lastName,     ':pos'   => $position,
-                ':pc'    => $personnelCode,':pcode' => $provinceCode,
-                ':rcode' => $regionCode,   ':mob'   => $mobile,
+                ':pc'    => $personnelCode,':mob'   => $mobile,
+                ':pcode' => $provinceCode, ':rcode' => $regionCode,
                 ':token' => $token,
             ]);
-            $userId = (int)$db->lastInsertId();
+            $userId  = (int)$db->lastInsertId();
+            $isAdmin = false;
         }
 
+        $aStmt = $db->prepare("SELECT COUNT(*) FROM admin_assignments WHERE national_code = :nc");
+        $aStmt->execute([':nc' => $nationalCode]);
+        $isAnyAdmin = $isAdmin || ((int)$aStmt->fetchColumn() > 0);
+
+        $provinceName = $this->getZoneName($db, $provinceCode);
+        $regionName   = $this->getZoneName($db, $regionCode);
+
         jsonResponse([
-            'status' => true,
-            'token'  => $token,
-            'user'   => [
-                'id'            => $userId,
-                'national_code' => $nationalCode,
-                'first_name'    => $firstName,
-                'last_name'     => $lastName,
-                'full_name'     => $firstName . ' ' . $lastName,
-                'position'      => $position,
-                'personnel_code'=> $personnelCode,
-                'province_code' => $provinceCode,
-                'region_code'   => $regionCode,
-                'mobile'        => $mobile,
+            'status'       => true,
+            'token'        => $token,
+            'is_any_admin' => $isAnyAdmin,
+            'user'         => [
+                'id'             => $userId,
+                'national_code'  => $nationalCode,
+                'first_name'     => $firstName,
+                'last_name'      => $lastName,
+                'full_name'      => trim($firstName . ' ' . $lastName),
+                'position'       => $position,
+                'personnel_code' => $personnelCode,
+                'mobile'         => $mobile,
+                'province_code'  => $provinceCode,
+                'region_code'    => $regionCode,
+                'province_name'  => $provinceName,
+                'region_name'    => $regionName,
+                'is_admin'       => $isAdmin,
+                'is_any_admin'   => $isAnyAdmin,
             ],
         ]);
     }
@@ -95,6 +143,15 @@ class UserController {
     public function me() {
         requireMethod('GET');
         $user = requireAuth();
+        $db   = getDB();
+
+        $provinceCode = $user['province_code'] ?? '';
+        $regionCode   = $user['region_code']   ?? '';
+
+        $unitDes = '';
+        if (!empty($user['personnel_code'])) {
+            $unitDes = self::fetchUnitDes((string)$user['personnel_code']);
+        }
 
         jsonResponse([
             'status' => true,
@@ -106,12 +163,42 @@ class UserController {
                 'full_name'      => $user['first_name'] . ' ' . $user['last_name'],
                 'position'       => $user['position'],
                 'personnel_code' => $user['personnel_code'],
-                'province_code'  => $user['province_code'] ?? '',
-                'region_code'    => $user['region_code']   ?? '',
+                'province_code'  => $provinceCode,
+                'region_code'    => $regionCode,
+                'province_name'  => $this->getZoneName($db, $provinceCode),
+                'region_name'    => $this->getZoneName($db, $regionCode),
                 'mobile'         => $user['mobile'],
                 'is_admin'       => (bool)$user['is_admin'],
+                'unit_des'       => $unitDes,
             ],
         ]);
+    }
+
+    private static function fetchUnitDes(string $personnelCode): string {
+        try {
+            $ch = curl_init('http://192.168.0.113:5100/api/hokm/SignificationList');
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_POST           => true,
+                CURLOPT_POSTFIELDS     => json_encode(['empId' => $personnelCode]),
+                CURLOPT_HTTPHEADER     => [
+                    'token: 123',
+                    'Content-Type: application/json',
+                ],
+                CURLOPT_TIMEOUT        => 5,
+                CURLOPT_CONNECTTIMEOUT => 3,
+            ]);
+            $res  = curl_exec($ch);
+            $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+
+            if ($code !== 200 || !$res) return '';
+            $data = json_decode($res, true);
+            if (!is_array($data) || empty($data[0]['UnitDes'])) return '';
+            return (string)$data[0]['UnitDes'];
+        } catch (Throwable $e) {
+            return '';
+        }
     }
 
     /**

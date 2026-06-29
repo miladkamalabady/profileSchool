@@ -21,6 +21,7 @@
               <th>نقش</th>
               <th>کد نقش</th>
               <th>توضیحات</th>
+              <th>وضعیت</th>
               <th>عملیات</th>
             </tr>
           </thead>
@@ -31,8 +32,19 @@
               <td><span class="rm-role-chip">{{ role.name || role.roleName || role.role_name || '—' }}</span></td>
               <td><code class="rm-code">{{ role.code || role.roleCode || '—' }}</code></td>
               <td>{{ role.description || '—' }}</td>
+              <td>
+                <span :class="['rm-badge', role.is_active ? 'rm-badge-active' : 'rm-badge-inactive']">
+                  {{ role.is_active ? 'فعال' : 'غیرفعال' }}
+                </span>
+              </td>
               <td class="rm-actions">
                 <template v-if="isSuperAdmin">
+                  <button
+                    :class="['rm-btn rm-btn-sm', role.is_active ? 'rm-btn-deactivate' : 'rm-btn-activate']"
+                    @click="toggleRole(role)"
+                    :disabled="togglingId === role.id"
+                    :title="role.is_active ? 'غیرفعال کردن' : 'فعال کردن'"
+                  >{{ role.is_active ? '⏸' : '▶' }}</button>
                   <button class="rm-btn rm-btn-sm" @click="openEdit(role)">✏</button>
                   <button class="rm-btn rm-btn-sm rm-btn-danger" @click="confirmDelete(role)">🗑</button>
                 </template>
@@ -105,6 +117,7 @@ export default {
       deleteTarget: null,
       saving: false,
       formError: null,
+      togglingId: null,
       form: { id: null, systemId: '', name: '', code: '', description: '' },
     }
   },
@@ -165,6 +178,13 @@ export default {
       } catch { alert('خطا در حذف') }
       finally { this.saving = false }
     },
+    async toggleRole(role) {
+      this.togglingId = role.id
+      try {
+        await this.$store.dispatch('admin/toggleRole', { id: role.id, is_active: role.is_active ? 0 : 1 })
+      } catch (e) { alert(e?.message || 'خطا در تغییر وضعیت') }
+      finally { this.togglingId = null }
+    },
   },
   created() { this.load() },
 }
@@ -191,6 +211,14 @@ export default {
 
 .rm-role-chip { background:#ede9fe; color:#5b21b6; padding:3px 10px; border-radius:20px; font-size:12px; font-weight:600; }
 .rm-code { background:#f3f4f6; color:#374151; padding:2px 7px; border-radius:5px; font-size:12px; }
+.rm-badge { padding:3px 10px; border-radius:20px; font-size:12px; font-weight:600; }
+.rm-badge-active   { background:#d1fae5; color:#065f46; }
+.rm-badge-inactive { background:#fee2e2; color:#991b1b; }
+.rm-btn-deactivate { background:#fff7ed; color:#c2410c; border-color:#fdba74; }
+.rm-btn-deactivate:hover { background:#ffedd5; }
+.rm-btn-activate   { background:#f0fdf4; color:#15803d; border-color:#86efac; }
+.rm-btn-activate:hover   { background:#dcfce7; }
+.rm-btn-deactivate:disabled, .rm-btn-activate:disabled { opacity:.5; cursor:not-allowed; }
 
 .rm-btn { padding:7px 14px; border:1px solid #d1d5db; border-radius:8px; background:#fff; font-size:13px; cursor:pointer; transition:background .2s; white-space:nowrap; }
 .rm-btn:hover { background:#f3f4f6; }

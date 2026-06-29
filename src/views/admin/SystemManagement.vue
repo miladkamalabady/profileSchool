@@ -39,6 +39,13 @@
               <td class="sm-actions">
                 <button
                   v-if="isSuperAdmin"
+                  :class="['sm-btn sm-btn-sm', sys.is_active != 0 ? 'sm-btn-deactivate' : 'sm-btn-activate']"
+                  @click="toggle(sys)"
+                  :disabled="togglingId === sys.id"
+                  :title="sys.is_active != 0 ? 'غیرفعال کردن' : 'فعال کردن'"
+                >{{ sys.is_active != 0 ? '⏸ غیرفعال' : '▶ فعال' }}</button>
+                <button
+                  v-if="isSuperAdmin"
                   class="sm-btn sm-btn-sm sm-btn-danger"
                   @click="confirmDelete(sys)"
                   :disabled="sys.request_count > 0"
@@ -108,6 +115,7 @@ export default {
       saving: false,
       formError: null,
       deleteError: null,
+      togglingId: null,
       form: { code: '', name: '', gateway: '' },
     }
   },
@@ -146,6 +154,13 @@ export default {
       } catch (e) { this.deleteError = e?.response?.data?.message || 'خطا در حذف' }
       finally { this.saving = false }
     },
+    async toggle(sys) {
+      this.togglingId = sys.id
+      try {
+        await this.$store.dispatch('admin/toggleSystem', { id: sys.id, is_active: sys.is_active != 0 ? 0 : 1 })
+      } catch (e) { alert(e?.message || 'خطا در تغییر وضعیت') }
+      finally { this.togglingId = null }
+    },
   },
   created() { this.load() },
 }
@@ -176,7 +191,12 @@ export default {
 .sm-badge-warn     { background:#fef3c7; color:#92400e; }
 .sm-code  { background:#f3f4f6; color:#374151; padding:2px 7px; border-radius:5px; font-size:12px; }
 .sm-gateway { font-size:12px; color:#6b7280; max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.sm-btn-danger:disabled { opacity:.4; cursor:not-allowed; }
+.sm-btn-danger:disabled    { opacity:.4; cursor:not-allowed; }
+.sm-btn-deactivate { background:#fff7ed; color:#c2410c; border-color:#fdba74; }
+.sm-btn-deactivate:hover { background:#ffedd5; }
+.sm-btn-activate   { background:#f0fdf4; color:#15803d; border-color:#86efac; }
+.sm-btn-activate:hover   { background:#dcfce7; }
+.sm-btn-deactivate:disabled, .sm-btn-activate:disabled { opacity:.5; cursor:not-allowed; }
 
 .sm-btn { padding:7px 14px; border:1px solid #d1d5db; border-radius:8px; background:#fff; font-size:13px; cursor:pointer; transition:background .2s; white-space:nowrap; }
 .sm-btn:hover { background:#f3f4f6; }

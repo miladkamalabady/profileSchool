@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../helpers.php';
+require_once __DIR__ . '/../BaleHelper.php';
 
 class AccessRequestController {
 
@@ -76,6 +77,17 @@ class AccessRequestController {
             $db->prepare("UPDATE access_requests SET letter_number = :ln WHERE id = :id")
                ->execute([':ln' => $letterNumber, ':id' => $id]);
         }
+
+        // اطلاع‌رسانی بله
+        try {
+            BaleHelper::notifySubmit([
+                'requester_full_name'  => $b['requester_full_name']    ?? ($user['first_name'] . ' ' . $user['last_name']),
+                'subject'              => $b['subject']                 ?? '',
+                'system_title'         => $b['system_title']            ?? '',
+                'requester_mobile'     => $b['requester_mobile']        ?? $user['mobile'] ?? '',
+                'manager_national_code'=> $b['manager_national_code']   ?? '',
+            ], $letterNumber);
+        } catch (Throwable $e) {}
 
         jsonResponse([
             'status'        => true,
@@ -373,6 +385,23 @@ class AccessRequestController {
         $db->prepare("
             UPDATE access_requests SET current_step = :step, status = :status WHERE id = :id
         ")->execute([':step' => $newStep, ':status' => $newStatus, ':id' => $id]);
+
+        // اطلاع‌رسانی بله
+        try {
+            $fullReq = $db->prepare("SELECT * FROM access_requests WHERE id=:id LIMIT 1");
+            $fullReq->execute([':id' => $id]);
+            $reqRow = $fullReq->fetch();
+            if ($reqRow) {
+                BaleHelper::notifyAction(
+                    $reqRow,
+                    $action,
+                    $user['first_name'] . ' ' . $user['last_name'],
+                    trim($b['comment'] ?? ''),
+                    $newStep,
+                    $newStatus
+                );
+            }
+        } catch (Throwable $e) {}
 
         jsonResponse([
             'status'         => true,

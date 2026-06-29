@@ -54,9 +54,9 @@
       <div class="form-row-border">
         <div :class="['form-cell border-start', { 'needs-fill': currentEmptyField === 'accessZone' }]">
           <span class="cell-label">حوزه دسترسی:</span>
-          <label class="radio-label"><input type="radio" v-model="form.accessZone" value="region" /> منطقه</label>
-          <label class="radio-label"><input type="radio" v-model="form.accessZone" value="province" /> استان</label>
           <label class="radio-label"><input type="radio" v-model="form.accessZone" value="headquarter" /> ستاد</label>
+          <label class="radio-label"><input type="radio" v-model="form.accessZone" value="province" /> استان</label>
+          <label class="radio-label"><input type="radio" v-model="form.accessZone" value="region" /> منطقه</label>
         </div>
         <div :class="['form-cell border-start', { 'needs-fill': currentEmptyField === 'accessLevel' }]">
           <span class="cell-label">سطح دسترسی:</span>
@@ -88,7 +88,11 @@
       <div class="form-row-border requester-row">
         <div class="form-field-group border-start" >
           <span class="field-label">پست سازمانی:</span>
-          <span class="field-value" style="white-space: nowrap;overflow: auto;">{{ requester.unitDes || requester.position }}</span>
+          <span class="field-value" style="white-space: nowrap;overflow: auto;">{{ requester.position }}</span>
+        </div>
+        <div class="form-field-group border-start" >
+          <span class="field-label">محل اشتغال:</span>
+          <span class="field-value" style="white-space: nowrap;overflow: auto;">{{ requester.unitDes }}</span>
         </div>
         <div class="form-field-group border-start">
           <span class="field-label">استان:</span>
@@ -378,6 +382,12 @@ export default {
         }
       }
     },
+    'form.accessZone'(newVal, oldVal) {
+      if (newVal !== oldVal && this.form.systemCode) {
+        this.form.accessRole = ''
+        this.loadRoles()
+      }
+    },
   },
   methods: {
     async refreshUser() {
@@ -418,16 +428,20 @@ export default {
     async onSystemChange() {
       const selected = this.systems.find(s => s.code === this.form.systemCode)
       this.form.systemTitle  = selected?.name || ''
-      // درگاه از سامانه، اگر نبود پیش‌فرض my.medu.ir
       this.form.entryGateway = selected?.gateway || 'my.medu.ir'
       this.form.accessRole   = ''
       this.roles = []
       if (!this.form.systemCode) return
+      this.loadRoles()
+    },
+
+    async loadRoles() {
+      if (!this.form.systemCode) return
       this.loadingRoles = true
       try {
-        const res = await axios.get(`${apiHerasatUrl}/System/GetRoles`, {
-          params: { system_code: this.form.systemCode }
-        })
+        const params = { system_code: this.form.systemCode }
+        if (this.form.accessZone) params.access_zone = this.form.accessZone
+        const res = await axios.get(`${apiHerasatUrl}/System/GetRoles`, { params })
         if (res.data?.status) this.roles = res.data.data
       } catch {
         this.roles = []
