@@ -20,6 +20,7 @@ function buildUser(herasatData) {
     provinceName:  h.province_name || '',
     regionName:    h.region_name || h.regionName || '',
     mobile:        h.mobile || '',
+    unitDes:       h.unit_des || '',
     isAdmin:       isAdmin,
     isAnyAdmin:    isAnyAdmin,
     roles:         isAnyAdmin ? ['ADMIN'] : roles,

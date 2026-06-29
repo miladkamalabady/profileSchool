@@ -88,7 +88,7 @@
       <div class="form-row-border requester-row">
         <div class="form-field-group border-start" >
           <span class="field-label">پست سازمانی:</span>
-          <span class="field-value" style="white-space: nowrap;overflow: auto;">{{ requester.position }}</span>
+          <span class="field-value" style="white-space: nowrap;overflow: auto;">{{ requester.unitDes || requester.position }}</span>
         </div>
         <div class="form-field-group border-start">
           <span class="field-label">استان:</span>
@@ -328,6 +328,7 @@ export default {
         provinceName:  u.provinceName  || u.province_name               || '',
         regionName:    u.regionName    || u.region_name                 || '',
         mobile:        u.mobile        || u.Mobile                      || '',
+        unitDes:       u.unitDes       || u.unit_des                    || '',
       }
     },
     filteredSystems() {
@@ -394,6 +395,7 @@ export default {
             regionCode:    u.region_code    || '',
             provinceName:  u.province_name  || '',
             regionName:    u.region_name    || '',
+            unitDes:       u.unit_des       || '',
           }
           this.$store.commit('setUser', updated)
         }
