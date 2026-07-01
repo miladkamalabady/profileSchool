@@ -279,16 +279,12 @@ export default {
     ...mapGetters(['currentUser']),
     myNationalCode() {
       const u = this.currentUser || {}
-      return String(u.nationalCode || u.national_code || '').trim()
+      return u.nationalCode || u.national_code || ''
     },
     currentApprover()    { return this.approvers[this.currentStep] || {} },
-    isRequester()        {
-      const my  = this.myNationalCode
-      const req = String(this.request.nationalCode || '').trim()
-      return !!my && my === req
-    },
+    isRequester()        { return !!this.myNationalCode && this.myNationalCode === this.request.nationalCode },
     isCurrentApprover()  {
-      const nc = String(this.currentApprover.nationalCode || '').trim()
+      const nc = this.currentApprover.nationalCode
       return !!nc && nc === this.myNationalCode
     },
     subjectLabel()       { return this.request.subject === 'hardware' ? 'تجهیزات سخت‌افزاری' : 'سامانه نرم‌افزاری' },
@@ -341,8 +337,6 @@ export default {
           mobile:              d.requester_mobile,
           issuingUnit:         [d.requester_province, d.requester_region].filter(Boolean).join(' - '),
           managerIsManual:     d.manager_is_manual || false,
-          managerNationalCode: String(d.manager_national_code || '').trim(),
-          managerFullName:     d.manager_full_name || '',
         }
 
         this.currentStep = Number(d.current_step)
@@ -356,8 +350,6 @@ export default {
           date:     g2j(h.created_at),
         }))
 
-        this.resolveIssuingUnit(d.requester_province, d.requester_region)
-
         if (!this.finalStatus) {
           await this.loadApproverForStep(this.currentStep)
         }
@@ -368,52 +360,15 @@ export default {
       }
     },
 
-    async resolveIssuingUnit(provinceCode, regionCode) {
-      const HQ_CODE = '1000'
-      const isHQ = String(provinceCode) === HQ_CODE || String(regionCode) === HQ_CODE
-
-      if (isHQ) {
-        this.request.issuingUnit = 'ستاد وزارت آموزش و پرورش'
-        return
-      }
-
-      try {
-        const token = this.currentUser?.token
-          || JSON.parse(localStorage.getItem('user') || '{}')?.token
-        const headers = token ? { Authorization: `Bearer ${token}` } : {}
-
-        const provRes = await axios.get(`${apiHerasatUrl}/Admin/GetProvinces`, { headers })
-        const provinces = provRes.data?.data || []
-        const prov = provinces.find(p => String(p.code) === String(provinceCode))
-        const provName = prov?.name || provinceCode
-
-        let regName = ''
-        if (provinceCode && String(provinceCode) !== HQ_CODE) {
-          try {
-            const regRes = await axios.get(`${apiHerasatUrl}/Admin/GetRegions`, {
-              params: { province_code: provinceCode },
-              headers,
-            })
-            const regions = regRes.data?.data || []
-            const reg = regions.find(r => String(r.code) === String(regionCode))
-            regName = reg?.name || ''
-          } catch { /* بدون منطقه */ }
-        }
-
-        const parts = [provName, regName].filter(x => x && String(x) !== String(provName))
-        this.request.issuingUnit = [provName, ...parts].join(' - ')
-      } catch {
-        // کدها به عنوان fallback باقی می‌مانند
-      }
-    },
-
     async loadApproverForStep(step) {
       try {
         if (step === 0) {
-          const nc   = this.request.managerNationalCode
-          const name = this.request.managerFullName
-          this.$set(this.approvers, 0, nc
-            ? { name: name || 'مدیر بالادستی', nationalCode: nc }
+          const res = await axios.get(`${apiHerasatUrl}/User/GetManager`, {
+            params: { national_code: this.request.nationalCode }
+          })
+          const m = res.data?.manager
+          this.$set(this.approvers, 0, m
+            ? { name: m.full_name, nationalCode: m.national_code }
             : { name: 'تعریف نشده', nationalCode: '' })
         } else if (step === 1) {
           const res = await axios.get(`${apiHerasatUrl}/System/GetProjectManager`, {

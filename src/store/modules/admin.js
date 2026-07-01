@@ -150,14 +150,7 @@ export default {
       commit('removeRole', id)
     },
     async updateUserRoles({ rootState }, { userId, roles }) {
-      try {
-        const r = await axios.post(`${apiHerasatUrl}/Admin/UpdateUserRoles`, { userId, roles }, { headers: authHeaders(rootState) })
-        if (!r.data?.status) throw new Error(r.data?.message || 'خطا در به‌روزرسانی نقش')
-      } catch (e) {
-        const status = e?.response?.status
-        const msg    = e?.response?.data?.message
-        throw new Error(msg || (status ? `خطای سرور (${status})` : e.message || 'خطا'))
-      }
+      await axios.post(`${apiHerasatUrl}/Admin/UpdateUserRoles`, { userId, roles }, { headers: authHeaders(rootState) })
     },
     async fetchProvinces({ commit, rootState }) {
       try {

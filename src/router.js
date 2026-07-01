@@ -18,7 +18,6 @@ const routes = [
 
   
   // ===== Access Request =====
-
   {
     path: "/access-request",
     name: "accessRequestList",

@@ -209,7 +209,7 @@
           <template v-else>
             <span class="field-value">{{ managerFullName || (managerNotFoundWarning ? managernational_id : '—') }}</span>
             <span v-if="managerIsManual && !managerNotFoundWarning" class="manager-manual-badge">ورود دستی</span>
-            <span v-if="managerNotFoundWarning" class="manager-warn-badge">⚠ یافت نشد — پس از ثبت باید وارد شود</span>
+            <span v-if="managerNotFoundWarning" class="manager-warn-badge">⚠ یافت نشد — پس از ثبت باید تکمیل شود</span>
           </template>
         </div>
         <div class="form-field-group">
