@@ -77,6 +77,14 @@
               <span class="hs-info-val">{{ request.mobile }}</span>
             </div>
             <div class="hs-info-item">
+              <span class="hs-info-label">پست سازمانی:</span>
+              <span class="hs-info-val">{{ request.position || '—' }}</span>
+            </div>
+            <div class="hs-info-item">
+              <span class="hs-info-label">محل خدمت:</span>
+              <span class="hs-info-val">{{ request.serviceLocation || '—' }}</span>
+            </div>
+            <div class="hs-info-item">
               <span class="hs-info-label">موضوع فرم:</span>
               <span class="hs-info-val">{{ subjectLabel }}</span>
             </div>
@@ -335,7 +343,14 @@ export default {
           fullName:            d.requester_full_name,
           nationalCode:        d.requester_national_code,
           mobile:              d.requester_mobile,
-          issuingUnit:         [d.requester_province, d.requester_region].filter(Boolean).join(' - '),
+          position:            d.requester_position,
+          provinceCode:        d.requester_province,
+          regionCode:          d.requester_region,
+          serviceLocation:     d.requester_unit_des || [d.requester_province_name, d.requester_region_name].filter(Boolean).join(' - '),
+          issuingUnit:         [d.requester_province_name, d.requester_region_name].filter(Boolean).join(' - '),
+          managerNationalCode: d.manager_national_code,
+          managerFullName:     d.manager_full_name,
+          managerPosition:     d.manager_position,
           managerIsManual:     d.manager_is_manual || false,
         }
 
@@ -363,6 +378,13 @@ export default {
     async loadApproverForStep(step) {
       try {
         if (step === 0) {
+          if (this.request.managerNationalCode) {
+            this.$set(this.approvers, 0, {
+              name: this.request.managerFullName || this.request.managerNationalCode,
+              nationalCode: this.request.managerNationalCode,
+            })
+            return
+          }
           const res = await axios.get(`${apiHerasatUrl}/User/GetManager`, {
             params: { national_code: this.request.nationalCode }
           })
@@ -372,7 +394,12 @@ export default {
             : { name: 'تعریف نشده', nationalCode: '' })
         } else if (step === 1) {
           const res = await axios.get(`${apiHerasatUrl}/System/GetProjectManager`, {
-            params: { system_code: this.request.systemCode, zone: this.request.accessZone }
+            params: {
+              system_code: this.request.systemCode,
+              zone: this.request.accessZone,
+              province_code: this.request.provinceCode,
+              region_code: this.request.regionCode,
+            }
           })
           const m = res.data?.manager
           this.$set(this.approvers, 1, m
