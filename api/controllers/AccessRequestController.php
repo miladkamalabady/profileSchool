@@ -24,6 +24,13 @@ class AccessRequestController {
         }
 
         $nc = $user['national_code'];
+        $requesterPersonnelCode = trim($b['requester_personnel_code'] ?? '') ?: ($user['personnel_code'] ?? '');
+        $requesterUnitDes = trim($b['requester_unit_des'] ?? '')
+            ?: trim($b['requester_service_location'] ?? '')
+            ?: trim($b['service_location'] ?? '');
+        if (!$requesterUnitDes && $requesterPersonnelCode) {
+            $requesterUnitDes = self::fetchUnitDes((string)$requesterPersonnelCode);
+        }
 
         $db = getDB();
         $db->prepare("
@@ -58,11 +65,11 @@ class AccessRequestController {
             ':un'    => trim($b['username']                ?? ''),
             ':rnc'   => $nc,
             ':rfn'   => trim($b['requester_full_name']     ?? '') ?: ($user['first_name'] . ' ' . $user['last_name']),
-            ':rpc'   => trim($b['requester_personnel_code'] ?? '') ?: ($user['personnel_code'] ?? ''),
+            ':rpc'   => $requesterPersonnelCode,
             ':rpos'  => trim($b['requester_position']      ?? '') ?: ($user['position']       ?? ''),
             ':rprov' => trim($b['requester_province']      ?? '') ?: ($user['province_code']  ?? ''),
             ':rreg'  => trim($b['requester_region']        ?? '') ?: ($user['region_code']    ?? ''),
-            ':runit' => trim($b['requester_unit_des']      ?? ''),
+            ':runit' => $requesterUnitDes,
             ':rmob'  => trim($b['requester_mobile']        ?? '') ?: ($user['mobile']         ?? ''),
             ':mnc'   => trim($b['manager_national_code']   ?? ''),
             ':mfn'   => trim($b['manager_full_name']       ?? ''),
@@ -87,6 +94,8 @@ class AccessRequestController {
                 'system_title'         => $b['system_title']            ?? '',
                 'requester_mobile'     => $b['requester_mobile']        ?? $user['mobile'] ?? '',
                 'manager_national_code'=> $b['manager_national_code']   ?? '',
+                'manager_full_name'    => $b['manager_full_name']       ?? '',
+                'manager_position'     => $b['manager_position']        ?? '',
             ], $letterNumber);
         } catch (Throwable $e) {}
 
@@ -96,6 +105,163 @@ class AccessRequestController {
             'letter_number' => $letterNumber,
             'message'       => 'درخواست با موفقیت ثبت شد',
         ]);
+    }
+
+    private static function fetchUnitDes(string $personnelCode): string {
+        try {
+            $ch = curl_init('http://192.168.0.113:5100/api/hokm/SignificationList');
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_POST           => true,
+                CURLOPT_POSTFIELDS     => json_encode(['empId' => $personnelCode]),
+                CURLOPT_HTTPHEADER     => [
+                    'token: 123',
+                    'Content-Type: application/json',
+                ],
+                CURLOPT_TIMEOUT        => 5,
+                CURLOPT_CONNECTTIMEOUT => 3,
+            ]);
+            $res  = curl_exec($ch);
+            $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+
+            if ($code !== 200 || !$res) return '';
+            $data = json_decode($res, true);
+            if (!is_array($data) || empty($data[0]['UnitDes'])) return '';
+            return (string)$data[0]['UnitDes'];
+        } catch (Throwable $e) {
+            return '';
+        }
+    }
+
+    private static function userNameByNationalCode(PDO $db, string $nationalCode): string {
+        if (!$nationalCode) return '';
+        $stmt = $db->prepare("
+            SELECT CONCAT(first_name, ' ', last_name) AS full_name
+            FROM users
+            WHERE national_code = :nc
+            LIMIT 1
+        ");
+        $stmt->execute([':nc' => $nationalCode]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return trim($row['full_name'] ?? '');
+    }
+
+    private static function currentApprover(PDO $db, array $req): array {
+        $step = (int)($req['current_step'] ?? -1);
+        $roles = ['مدیر بالادستی', 'مدیر پروژه', 'مسئول حراست'];
+        $base = [
+            'step'          => $step,
+            'role_name'     => $roles[$step] ?? '',
+            'national_code' => '',
+            'full_name'     => '',
+            'is_assigned'   => false,
+        ];
+
+        if (($req['status'] ?? '') !== 'pending') return $base;
+
+        if ($step === 0) {
+            $nationalCode = trim($req['manager_national_code'] ?? '');
+            $fullName = trim($req['manager_full_name'] ?? '');
+
+            if (!$nationalCode) {
+                $stmt = $db->prepare("
+                    SELECT manager_national_code
+                    FROM user_managers
+                    WHERE national_code = :nc
+                    LIMIT 1
+                ");
+                $stmt->execute([':nc' => $req['requester_national_code'] ?? '']);
+                $row = $stmt->fetch(PDO::FETCH_ASSOC);
+                $nationalCode = trim($row['manager_national_code'] ?? '');
+            }
+
+            if ($nationalCode && !$fullName) {
+                $fullName = self::userNameByNationalCode($db, $nationalCode);
+            }
+
+            $base['national_code'] = $nationalCode;
+            $base['full_name'] = $fullName ?: $nationalCode;
+            $base['is_assigned'] = (bool)$nationalCode;
+            return $base;
+        }
+
+        if ($step === 1) {
+            $zone = trim($req['access_zone'] ?? '');
+            $province = trim($req['requester_province'] ?? '');
+            $region = trim($req['requester_region'] ?? '');
+
+            $candidates = [];
+            if ($zone === 'region') {
+                $candidates[] = ['region', $province, $region];
+                $candidates[] = ['province', $province, ''];
+            } elseif ($zone === 'province') {
+                $candidates[] = ['province', $province, ''];
+            }
+            $candidates[] = ['headquarter', '', ''];
+
+            $stmt = $db->prepare("
+                SELECT sm.national_code,
+                       CONCAT(u.first_name, ' ', u.last_name) AS full_name
+                FROM system_managers sm
+                LEFT JOIN users u ON u.national_code = sm.national_code
+                WHERE sm.system_code = :sc
+                  AND sm.zone_type = :zt
+                  AND sm.province_code = :prov
+                  AND sm.region_code = :reg
+                LIMIT 1
+            ");
+
+            foreach ($candidates as $candidate) {
+                [$zoneType, $prov, $reg] = $candidate;
+                $stmt->execute([
+                    ':sc'   => $req['system_code'] ?? '',
+                    ':zt'   => $zoneType,
+                    ':prov' => $prov,
+                    ':reg'  => $reg,
+                ]);
+                $row = $stmt->fetch(PDO::FETCH_ASSOC);
+                if ($row) {
+                    $nationalCode = trim($row['national_code'] ?? '');
+                    $fullName = trim($row['full_name'] ?? '');
+                    $base['national_code'] = $nationalCode;
+                    $base['full_name'] = $fullName ?: $nationalCode;
+                    $base['is_assigned'] = (bool)$nationalCode;
+                    return $base;
+                }
+            }
+
+            return $base;
+        }
+
+        if ($step === 2) {
+            $stmt = $db->prepare("
+                SELECT so.national_code,
+                       CONCAT(u.first_name, ' ', u.last_name) AS full_name
+                FROM security_officers so
+                LEFT JOIN users u ON u.national_code = so.national_code
+                WHERE so.zone_type = :zone
+                  AND (so.province = '' OR so.province = :prov)
+                  AND (so.region = '' OR so.region = :reg)
+                ORDER BY (so.province <> '') DESC, (so.region <> '') DESC
+                LIMIT 1
+            ");
+            $stmt->execute([
+                ':zone' => $req['access_zone'] ?? '',
+                ':prov' => $req['requester_province'] ?? '',
+                ':reg'  => $req['requester_region'] ?? '',
+            ]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            if ($row) {
+                $nationalCode = trim($row['national_code'] ?? '');
+                $fullName = trim($row['full_name'] ?? '');
+                $base['national_code'] = $nationalCode;
+                $base['full_name'] = $fullName ?: $nationalCode;
+                $base['is_assigned'] = (bool)$nationalCode;
+            }
+        }
+
+        return $base;
     }
 
     /**
@@ -195,10 +361,17 @@ class AccessRequestController {
         if (!$id) errorResponse('شناسه درخواست الزامی است');
 
         $db = getDB();
+        $hasRequesterUnitDes = (bool)$db
+            ->query("SHOW COLUMNS FROM access_requests LIKE 'requester_unit_des'")
+            ->fetch();
+        $requesterUnitDesSelect = $hasRequesterUnitDes
+            ? "ar.requester_unit_des AS requester_unit_des_resolved,"
+            : "'' AS requester_unit_des_resolved,";
 
         $stmt = $db->prepare("
             SELECT ar.*,
                    COALESCE(NULLIF(ar.requester_position,''), u.position) AS requester_position_resolved,
+                   {$requesterUnitDesSelect}
                    COALESCE(zp.name, ar.requester_province) AS requester_province_name,
                    COALESCE(zr.name, ar.requester_region)   AS requester_region_name
             FROM access_requests ar
@@ -211,6 +384,7 @@ class AccessRequestController {
         $row = $stmt->fetch();
         if (!$row) errorResponse('درخواست یافت نشد', 404);
         $row['requester_position'] = $row['requester_position_resolved'] ?? $row['requester_position'];
+        $row['requester_unit_des'] = $row['requester_unit_des_resolved'] ?? '';
         $row['requester_province_name'] = $row['requester_province_name'] ?? $row['requester_province'];
         $row['requester_region_name']   = $row['requester_region_name']   ?? $row['requester_region'];
 
@@ -277,11 +451,13 @@ class AccessRequestController {
             ORDER BY created_at ASC
         ");
         $hStmt->execute([':id' => $id]);
+        $currentApprover = self::currentApprover($db, $row);
 
         jsonResponse([
-            'status'  => true,
-            'data'    => $row,
-            'history' => $hStmt->fetchAll(),
+            'status'           => true,
+            'data'             => $row,
+            'history'          => $hStmt->fetchAll(),
+            'current_approver' => $currentApprover,
         ]);
     }
 

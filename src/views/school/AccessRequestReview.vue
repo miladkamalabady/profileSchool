@@ -135,6 +135,20 @@
         <div class="hs-card">
           <div class="hs-section-head">تاریخچه بررسی</div>
           <div class="hs-history">
+            <div
+              v-if="showCartableOwnerInHistory"
+              :class="['hs-current-cartable', currentApproverAssigned ? 'ready' : 'missing']"
+            >
+              <span class="hs-current-cartable-label">وضعیت فعلی:</span>
+              <template v-if="currentApproverAssigned">
+                <span>در کارتابل {{ currentStepLabel }}:</span>
+                <strong>{{ currentApprover.name }}</strong>
+                <span v-if="currentApprover.nationalCode" class="hs-current-cartable-nc">({{ currentApprover.nationalCode }})</span>
+              </template>
+              <template v-else>
+                <span>{{ missingCurrentApproverMessage }}</span>
+              </template>
+            </div>
             <div v-if="history.length === 0" class="hs-no-history">
               هنوز اقدامی انجام نشده است.
             </div>
@@ -261,6 +275,10 @@ function g2j(dateStr) {
   return `${jy}/${String(jm + 1).padStart(2, '0')}/${String(j_day_no + 1).padStart(2, '0')} ${hh}:${mm}`
 }
 
+function firstFilled(...values) {
+  return values.find(v => v !== undefined && v !== null && String(v).trim() !== '') || ''
+}
+
 export default {
   name: 'AccessRequestReview',
   data() {
@@ -290,6 +308,21 @@ export default {
       return u.nationalCode || u.national_code || ''
     },
     currentApprover()    { return this.approvers[this.currentStep] || {} },
+    currentStepLabel()   { return this.steps[this.currentStep] || '' },
+    currentApproverAssigned() {
+      const name = String(this.currentApprover.name || '').trim()
+      return !!name && name !== 'تعریف نشده' && !name.includes('خطا')
+    },
+    showCartableOwnerInHistory() {
+      return !this.finalStatus && (this.currentStep === 1 || this.currentStep === 2)
+    },
+    missingCurrentApproverMessage() {
+      const role = this.currentStepLabel || 'تأییدکننده'
+      if ((this.currentApprover.name || '').includes('خطا')) {
+        return `خطا در دریافت کاربر کارتابل ${role}.`
+      }
+      return `برای ${role} کاربری تعیین نشده است.`
+    },
     isRequester()        { return !!this.myNationalCode && this.myNationalCode === this.request.nationalCode },
     isCurrentApprover()  {
       const nc = this.currentApprover.nationalCode
@@ -327,6 +360,22 @@ export default {
         if (!res.data?.status) throw new Error('درخواست یافت نشد')
 
         const d = res.data.data
+        const locationParts = [d.requester_province_name, d.requester_region_name].filter(Boolean)
+        const zoneLocation = locationParts.join(' - ')
+        const unitDescription = firstFilled(
+          d.requester_unit_des,
+          d.requester_unit_description,
+          d.requester_unit,
+          d.unit_des,
+          d.unit_description
+        )
+        const serviceLocation = d.requester_unit_des || ''
+        const issuingUnit = firstFilled(
+          d.requester_issuing_unit,
+          d.issuing_unit,
+          zoneLocation,
+          unitDescription
+        )
         this.request = {
           id:                  d.id,
           letterNumber:        d.letter_number,
@@ -346,8 +395,8 @@ export default {
           position:            d.requester_position,
           provinceCode:        d.requester_province,
           regionCode:          d.requester_region,
-          serviceLocation:     d.requester_unit_des || [d.requester_province_name, d.requester_region_name].filter(Boolean).join(' - '),
-          issuingUnit:         [d.requester_province_name, d.requester_region_name].filter(Boolean).join(' - '),
+          serviceLocation,
+          issuingUnit,
           managerNationalCode: d.manager_national_code,
           managerFullName:     d.manager_full_name,
           managerPosition:     d.manager_position,
@@ -366,7 +415,16 @@ export default {
         }))
 
         if (!this.finalStatus) {
-          await this.loadApproverForStep(this.currentStep)
+          const currentApprover = res.data.current_approver
+          if (currentApprover) {
+            this.$set(this.approvers, this.currentStep, {
+              name: currentApprover.full_name || currentApprover.name || currentApprover.national_code || '',
+              nationalCode: currentApprover.national_code || '',
+            })
+          }
+          if (!this.currentApproverAssigned) {
+            await this.loadApproverForStep(this.currentStep)
+          }
         }
       } catch (e) {
         this.loadError = e?.response?.data?.message || 'خطا در دریافت اطلاعات درخواست'
@@ -760,6 +818,40 @@ export default {
 /* ===== History ===== */
 .hs-history { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
 .hs-no-history { color: var(--text-2); font-size: 13px; padding: 6px 0; }
+.hs-current-cartable {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 12.5px;
+  color: var(--text);
+}
+.hs-current-cartable.ready {
+  background: rgba(21,101,192,0.06);
+  border-color: rgba(21,101,192,0.18);
+}
+.hs-current-cartable.missing {
+  background: #fef3c7;
+  border-color: #fcd34d;
+  color: #92400e;
+}
+.hs-current-cartable-label { font-weight: bold; color: var(--text-2); }
+.hs-current-cartable strong { color: var(--primary); }
+.hs-current-cartable-nc { color: var(--text-2); font-size: 12px; }
+.hs-shell.dark .hs-current-cartable.ready {
+  background: rgba(59,130,246,0.12);
+  border-color: rgba(59,130,246,0.24);
+}
+.hs-shell.dark .hs-current-cartable.missing {
+  background: rgba(251,191,36,0.12);
+  border-color: rgba(251,191,36,0.28);
+  color: #fbbf24;
+}
+.hs-shell.dark .hs-current-cartable-label,
+.hs-shell.dark .hs-current-cartable-nc { color: var(--text-3); }
 .hs-history-item {
   display: flex;
   gap: 0;

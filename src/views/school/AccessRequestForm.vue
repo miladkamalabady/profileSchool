@@ -185,7 +185,7 @@
       <!-- ===== مدیر بالادستی ===== -->
       <div class="section-title">مدیر بالادستی</div>
       <div class="form-row-border">
-        <div class="form-field-group border-start">
+        <div :class="['form-field-group border-start', { 'needs-fill': currentEmptyField === 'managerNationalCode' }]">
           <span class="field-label">نام مدیر:</span>
           <span class="field-value text-muted" v-if="loadingManager">در حال دریافت...</span>
           <template v-else-if="managerNotFound">
@@ -282,6 +282,13 @@ function generateLetterNumber() {
   return `${now.getFullYear().toString().slice(2)}/${seq}`
 }
 
+function normalizeNationalCode(value) {
+  return String(value || '')
+    .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+    .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+    .replace(/\D/g, '')
+}
+
 export default {
   name: 'AccessRequestForm',
   data() {
@@ -335,6 +342,15 @@ export default {
         unitDes:       u.unitDes       || u.unit_des                    || '',
       }
     },
+    requesterLocationParts() {
+      return [this.requester.provinceName, this.requester.regionName].filter(Boolean)
+    },
+    requesterServiceLocation() {
+      return this.requester.unitDes
+    },
+    requesterIssuingUnit() {
+      return this.requesterLocationParts.join(' - ') || this.requester.unitDes
+    },
     filteredSystems() {
       if (!this.form.subject) return this.systems
       return this.systems.filter(s => !s.type || s.type === this.form.subject)
@@ -346,7 +362,11 @@ export default {
       if (!this.form.accessLevel)          return 'accessLevel'
       if (!this.form.systemCode)           return 'systemCode'
       if (!this.form.accessRole)           return 'accessRole'
+      if (!this.managerNationalCode)       return 'managerNationalCode'
       return null
+    },
+    managerNationalCode() {
+      return normalizeNationalCode(this.managernational_id || this.managerNcInput)
     },
     isFormValid() {
       return this.currentEmptyField === null
@@ -401,11 +421,11 @@ export default {
           const u = res.data.user
           const updated = {
             ...this.currentUser,
-            provinceCode:  u.province_code  || '',
-            regionCode:    u.region_code    || '',
-            provinceName:  u.province_name  || '',
-            regionName:    u.region_name    || '',
-            unitDes:       u.unit_des       || '',
+            provinceCode:  u.province_code  || this.currentUser.provinceCode || '',
+            regionCode:    u.region_code    || this.currentUser.regionCode   || '',
+            provinceName:  u.province_name  || this.currentUser.provinceName || '',
+            regionName:    u.region_name    || this.currentUser.regionName   || '',
+            unitDes:       u.unit_des       || this.currentUser.unitDes      || '',
           }
           this.$store.commit('setUser', updated)
         }
@@ -476,8 +496,12 @@ export default {
     },
 
     async confirmManagerNc() {
-      const nc = this.managerNcInput.trim()
-      if (!nc || nc.length < 10) return
+      const nc = normalizeNationalCode(this.managerNcInput)
+      this.managerNcInput = nc
+      if (!nc || nc.length !== 10) {
+        this.managerNcError = 'کد ملی مدیر باید ۱۰ رقم باشد'
+        return
+      }
       this.managerNcError   = ''
       this.managerLookingUp = true
       try {
@@ -517,6 +541,8 @@ export default {
       this.submitting = true
       this.resultMessage = ''
       try {
+        const managerNationalCode = this.managerNationalCode
+        const requesterNationalCode = normalizeNationalCode(this.requester.nationalCode)
         const res = await axios.post(`${apiHerasatUrl}/AccessRequest/Submit`, {
           letter_number:            this.form.letterNumber,
           letter_date:              this.form.letterDate,
@@ -529,17 +555,27 @@ export default {
           access_role:              this.form.accessRole,
           entry_gateway:            this.form.entryGateway,
           username:                 this.form.username,
+          requester_national_code:  requesterNationalCode,
           requester_full_name:      this.requester.fullName,
           requester_personnel_code: this.requester.personnelCode,
           requester_position:       this.requester.position,
           requester_province:       this.requester.provinceCode,
           requester_region:         this.requester.regionCode,
           requester_unit_des:       this.requester.unitDes,
+          requester_service_location: this.requesterServiceLocation,
+          requester_issuing_unit:    this.requesterIssuingUnit,
+          service_location:          this.requesterServiceLocation,
+          issuing_unit:              this.requesterIssuingUnit,
           requester_mobile:         this.requester.mobile,
-          manager_national_code:    this.managernational_id,
+          manager_national_code:    managerNationalCode,
+          managerNationalCode:      managerNationalCode,
           manager_full_name:        this.managerFullName,
           manager_position:         this.managerPosition,
           manager_is_manual:        this.managerIsManual,
+          current_step:             0,
+          current_approver_national_code: managerNationalCode,
+          currentApproverNationalCode: managerNationalCode,
+          current_approver_step:     0,
         })
         if (res.data?.status) {
           this.resultSuccess = true

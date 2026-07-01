@@ -37,6 +37,14 @@ class NotificationService {
         return $row['mobile'] ?? '';
     }
 
+    private static function getFullName($db, string $nc): string {
+        if (!$nc) return '';
+        $stmt = $db->prepare("SELECT full_name FROM users WHERE national_code = :nc LIMIT 1");
+        $stmt->execute([':nc' => $nc]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return trim($row['full_name'] ?? '');
+    }
+
     // موبایل مدیر(های) بالادستی برای یک درخواست (مرحله ۰)
     private static function getManagerPhones($db, array $req): array {
         $phones = [];
@@ -104,11 +112,22 @@ class NotificationService {
      * - submit_confirm  → به درخواست‌دهنده
      */
     public static function onSubmit($db, array $req): void {
+        $approverName = trim($req['manager_full_name'] ?? '');
+        if (!$approverName) {
+            $approverName = self::getFullName($db, $req['manager_national_code'] ?? '');
+        }
+        if (!$approverName) {
+            $approverName = $req['manager_national_code'] ?? '';
+        }
+
         $vars = [
             'requester_name' => $req['requester_full_name'] ?? '',
             'letter_number'  => $req['letter_number']       ?? '',
+            'request_id'     => $req['letter_number']       ?? '',
             'subject'        => $req['subject']             ?? '',
             'system_title'   => $req['system_title']        ?? '',
+            'system'         => $req['system_title']        ?? '',
+            'approver_name'  => $approverName,
             'actor_name'     => $req['requester_full_name'] ?? '',
         ];
 

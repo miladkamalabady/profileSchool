@@ -122,11 +122,28 @@ class BaleHelper {
     /** اطلاع‌رسانی پس از ثبت درخواست */
     public static function notifySubmit(array $request, string $letterNumber): void {
         $settings = self::getSettings();
+        $approverName = trim($request['manager_full_name'] ?? '');
+        if (!$approverName && !empty($request['manager_national_code'])) {
+            try {
+                $s = getDB()->prepare("SELECT full_name FROM users WHERE national_code=:nc LIMIT 1");
+                $s->execute([':nc' => $request['manager_national_code']]);
+                $mgr = $s->fetch();
+                $approverName = trim($mgr['full_name'] ?? '');
+            } catch (Throwable $e) {}
+        }
+        if (!$approverName) {
+            $approverName = $request['manager_national_code'] ?? '';
+        }
+
         $vars = [
             'request_id'     => $letterNumber,
+            'letter_number'  => $letterNumber,
             'requester_name' => $request['requester_full_name'] ?? '',
             'subject'        => $request['subject']             ?? '',
             'system'         => $request['system_title']        ?? '',
+            'system_title'   => $request['system_title']        ?? '',
+            'approver_name'  => $approverName,
+            'actor_name'     => $request['requester_full_name'] ?? '',
         ];
 
         // به متقاضی
