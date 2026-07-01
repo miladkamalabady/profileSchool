@@ -43,6 +43,14 @@ export default {
     setAdminAssignments(state, v) { state.adminAssignments = v },
     removeSystem(state, id)  { state.systems = state.systems.filter(s => s.id !== id) },
     removeRole(state, id)    { state.roles   = state.roles.filter(r => r.id !== id)   },
+    setSystemActive(state, { id, is_active }) {
+      const s = state.systems.find(s => s.id === id)
+      if (s) s.is_active = is_active
+    },
+    setRoleActive(state, { id, is_active }) {
+      const r = state.roles.find(r => r.id === id)
+      if (r) r.is_active = is_active
+    },
     upsertSystem(state, item) {
       const i = state.systems.findIndex(s => s.id === item.id)
       if (i >= 0) state.systems.splice(i, 1, item); else state.systems.push(item)
@@ -118,6 +126,16 @@ export default {
       const r = await axios.post(`${apiHerasatUrl}/System/AdminDelete`, { id }, { headers: authHeaders(rootState) })
       if (!r.data?.status) throw new Error(r.data?.message || 'خطا')
       commit('removeSystem', id)
+    },
+    async toggleSystem({ commit, rootState }, { id, is_active }) {
+      const r = await axios.post(`${apiHerasatUrl}/System/AdminToggle`, { id, is_active }, { headers: authHeaders(rootState) })
+      if (!r.data?.status) throw new Error(r.data?.message || 'خطا')
+      commit('setSystemActive', { id, is_active: r.data.is_active })
+    },
+    async toggleRole({ commit, rootState }, { id, is_active }) {
+      const r = await axios.post(`${apiHerasatUrl}/Admin/ToggleRole`, { id, is_active }, { headers: authHeaders(rootState) })
+      if (!r.data?.status) throw new Error(r.data?.message || 'خطا')
+      commit('setRoleActive', { id, is_active: r.data.is_active })
     },
     async saveRole({ commit, rootState }, payload) {
       const method = payload.id ? 'put' : 'post'

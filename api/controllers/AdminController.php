@@ -693,4 +693,25 @@ class AdminController {
         }
         jsonResponse(['status' => true, 'message' => 'نقش‌های کاربر به‌روز شد']);
     }
+
+    // POST /Admin/ToggleRole — تغییر وضعیت فعال/غیرفعال نقش
+    public function toggleRole() {
+        requireMethod('POST');
+        requireAdmin();
+
+        $b      = getRequestBody();
+        $id     = (int)($b['id']        ?? 0);
+        $active = (int)($b['is_active'] ?? 0) ? 1 : 0;
+        if (!$id) errorResponse('شناسه نقش الزامی است');
+
+        $db   = getDB();
+        $stmt = $db->prepare("SELECT id FROM system_roles WHERE id = :id LIMIT 1");
+        $stmt->execute([':id' => $id]);
+        if (!$stmt->fetch()) errorResponse('نقش یافت نشد', 404);
+
+        $db->prepare("UPDATE system_roles SET is_active = :active WHERE id = :id")
+           ->execute([':active' => $active, ':id' => $id]);
+
+        jsonResponse(['status' => true, 'is_active' => $active]);
+    }
 }

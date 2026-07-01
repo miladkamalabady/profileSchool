@@ -6,6 +6,7 @@ require_once __DIR__ . '/controllers/SystemController.php';
 require_once __DIR__ . '/controllers/SecurityController.php';
 require_once __DIR__ . '/controllers/AccessRequestController.php';
 require_once __DIR__ . '/controllers/AdminController.php';
+require_once __DIR__ . '/controllers/NotificationController.php';
 
 setCorsHeaders();
 
@@ -45,6 +46,7 @@ try {
         case '/System/AdminGetAll':       $system->adminGetAll();       break;
         case '/System/AdminAdd':          $system->adminAdd();          break;
         case '/System/AdminDelete':       $system->adminDelete();       break;
+        case '/System/AdminToggle':       $system->adminToggle();       break;
 
         // ===== مدیریت ادمین =====
         case '/Admin/GetAllUsers':    $admin->getAllUsers();    break;
@@ -52,6 +54,7 @@ try {
         case '/Admin/GetAllRoles':    $admin->getAllRoles();    break;
         case '/Admin/CreateRole':     $admin->createRole();    break;
         case '/Admin/UpdateUserRoles':      $admin->updateUserRoles();      break;
+        case '/Admin/ToggleRole':           $admin->toggleRole();           break;
         case '/Admin/GetRequestDetail':    $admin->getRequestDetail();     break;
         case '/Admin/SetProjectManager':    $admin->setProjectManager();    break;
         case '/Admin/RemoveProjectManager': $admin->removeProjectManager(); break;
@@ -77,6 +80,12 @@ try {
         case '/AccessRequest/DoAction':  (new AccessRequestController())->doAction();  break;
         case '/AccessRequest/Cancel':    (new AccessRequestController())->cancel();    break;
         case '/AccessRequest/GetArchive':(new AccessRequestController())->getArchive();break;
+
+        // ===== تنظیمات اطلاع‌رسانی بله =====
+        case '/Notification/GetSettings': (new NotificationController())->getSettings(); break;
+        case '/Notification/SaveSettings':(new NotificationController())->saveSettings();break;
+        case '/Notification/FetchToken':  (new NotificationController())->fetchToken();  break;
+        case '/Notification/TestSend':    (new NotificationController())->testSend();    break;
 
         default:
             errorResponse('مسیر یافت نشد', 404);
