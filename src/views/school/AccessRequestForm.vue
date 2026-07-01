@@ -534,6 +534,7 @@ export default {
           requester_position:       this.requester.position,
           requester_province:       this.requester.provinceCode,
           requester_region:         this.requester.regionCode,
+          requester_unit_des:       this.requester.unitDes,
           requester_mobile:         this.requester.mobile,
           manager_national_code:    this.managernational_id,
           manager_full_name:        this.managerFullName,

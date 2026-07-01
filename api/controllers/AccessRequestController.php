@@ -32,7 +32,7 @@ class AccessRequestController {
                 subject, classification_level, access_zone, access_level,
                 system_code, system_title, access_role, entry_gateway, username,
                 requester_national_code, requester_full_name, requester_personnel_code,
-                requester_position, requester_province, requester_region, requester_mobile,
+                requester_position, requester_province, requester_region, requester_unit_des, requester_mobile,
                 manager_national_code, manager_full_name, manager_position,
                 manager_is_manual, status, current_step
             ) VALUES (
@@ -40,7 +40,7 @@ class AccessRequestController {
                 :subj, :cl, :az, :al,
                 :sc, :st, :ar, :eg, :un,
                 :rnc, :rfn, :rpc,
-                :rpos, :rprov, :rreg, :rmob,
+                :rpos, :rprov, :rreg, :runit, :rmob,
                 :mnc, :mfn, :mpos,
                 :mim, 'pending', 0
             )
@@ -62,6 +62,7 @@ class AccessRequestController {
             ':rpos'  => trim($b['requester_position']      ?? '') ?: ($user['position']       ?? ''),
             ':rprov' => trim($b['requester_province']      ?? '') ?: ($user['province_code']  ?? ''),
             ':rreg'  => trim($b['requester_region']        ?? '') ?: ($user['region_code']    ?? ''),
+            ':runit' => trim($b['requester_unit_des']      ?? ''),
             ':rmob'  => trim($b['requester_mobile']        ?? '') ?: ($user['mobile']         ?? ''),
             ':mnc'   => trim($b['manager_national_code']   ?? ''),
             ':mfn'   => trim($b['manager_full_name']       ?? ''),
@@ -144,23 +145,24 @@ class AccessRequestController {
         $s0->execute([':nc' => $nc, ':nc2' => $nc]);
         $rows = $s0->fetchAll();
 
-        $zoneCol = ['region' => 'manager_nc_region', 'province' => 'manager_nc_province', 'headquarter' => 'manager_nc_headquarter'];
-        foreach ($zoneCol as $zone => $col) {
-            $s1 = $db->prepare("
-                SELECT ar.id, ar.letter_number, ar.letter_date, ar.subject,
-                       ar.access_zone, ar.system_title, ar.access_role,
-                       ar.requester_full_name, ar.status, ar.current_step, ar.created_at
-                FROM access_requests ar
-                JOIN systems s ON s.code = ar.system_code
-                WHERE ar.status = 'pending'
-                  AND ar.current_step = 1
-                  AND ar.access_zone = :zone
-                  AND s.{$col} = :nc
-                ORDER BY ar.created_at DESC
-            ");
-            $s1->execute([':zone' => $zone, ':nc' => $nc]);
-            $rows = array_merge($rows, $s1->fetchAll());
-        }
+        $s1 = $db->prepare("
+            SELECT DISTINCT ar.id, ar.letter_number, ar.letter_date, ar.subject,
+                   ar.access_zone, ar.system_title, ar.access_role,
+                   ar.requester_full_name, ar.status, ar.current_step, ar.created_at
+            FROM access_requests ar
+            JOIN system_managers sm ON sm.system_code = ar.system_code
+            WHERE ar.status = 'pending'
+              AND ar.current_step = 1
+              AND sm.national_code = :nc
+              AND (
+                (sm.zone_type = 'headquarter')
+                OR (sm.zone_type = 'province' AND sm.province_code = ar.requester_province)
+                OR (sm.zone_type = 'region' AND sm.province_code = ar.requester_province AND sm.region_code = ar.requester_region)
+              )
+            ORDER BY ar.created_at DESC
+        ");
+        $s1->execute([':nc' => $nc]);
+        $rows = array_merge($rows, $s1->fetchAll());
 
         $s2 = $db->prepare("
             SELECT ar.id, ar.letter_number, ar.letter_date, ar.subject,
@@ -194,10 +196,23 @@ class AccessRequestController {
 
         $db = getDB();
 
-        $stmt = $db->prepare("SELECT * FROM access_requests WHERE id = :id LIMIT 1");
+        $stmt = $db->prepare("
+            SELECT ar.*,
+                   COALESCE(NULLIF(ar.requester_position,''), u.position) AS requester_position_resolved,
+                   COALESCE(zp.name, ar.requester_province) AS requester_province_name,
+                   COALESCE(zr.name, ar.requester_region)   AS requester_region_name
+            FROM access_requests ar
+            LEFT JOIN users u ON u.national_code = ar.requester_national_code
+            LEFT JOIN zones zp ON zp.code = ar.requester_province
+            LEFT JOIN zones zr ON zr.code = ar.requester_region
+            WHERE ar.id = :id LIMIT 1
+        ");
         $stmt->execute([':id' => $id]);
         $row = $stmt->fetch();
         if (!$row) errorResponse('درخواست یافت نشد', 404);
+        $row['requester_position'] = $row['requester_position_resolved'] ?? $row['requester_position'];
+        $row['requester_province_name'] = $row['requester_province_name'] ?? $row['requester_province'];
+        $row['requester_region_name']   = $row['requester_region_name']   ?? $row['requester_region'];
 
         // ── بررسی دسترسی ──
         $allowed  = false;

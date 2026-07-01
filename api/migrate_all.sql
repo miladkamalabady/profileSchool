@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS access_requests (
     requester_position       VARCHAR(200)  NOT NULL DEFAULT '',
     requester_province       VARCHAR(100)  NOT NULL DEFAULT '',
     requester_region         VARCHAR(100)  NOT NULL DEFAULT '',
+    requester_unit_des       VARCHAR(300)  NOT NULL DEFAULT '',
     requester_mobile         VARCHAR(15)   NOT NULL DEFAULT '',
     manager_national_code    VARCHAR(10)   NOT NULL DEFAULT '' COMMENT 'کدملی مدیر بالادستی',
     manager_full_name        VARCHAR(200)  NOT NULL DEFAULT '',
