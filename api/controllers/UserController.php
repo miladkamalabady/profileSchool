@@ -182,7 +182,7 @@ class UserController {
                 CURLOPT_POST           => true,
                 CURLOPT_POSTFIELDS     => json_encode(['empId' => $personnelCode]),
                 CURLOPT_HTTPHEADER     => [
-                    'token: 123',
+                    'token: 994a3744-30be-4d3f-b964-8f115a1abd80',
                     'Content-Type: application/json',
                 ],
                 CURLOPT_TIMEOUT        => 5,

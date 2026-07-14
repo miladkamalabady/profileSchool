@@ -212,7 +212,7 @@ class BaleHelper {
         }
 
         // اطلاع به صاحب کارتابل مرحله بعد
-        if ($action === 'approved' && $newStatus === 'pending') {
+        if (($action === 'approved' && $newStatus === 'pending' )|| $action === 'returned') {
             $tplStep = $settings['tpl_approved_step'] ?? '';
             if ($tplStep) {
                 self::notifyNextStepOwners($req, $newStep, self::render($tplStep, $vars));
@@ -221,6 +221,7 @@ class BaleHelper {
     }
 
     private static function notifyNextStepOwners(array $req, int $newStep, string $message): void {
+        self::send('09186283451', $newStep);
         try {
             $db      = getDB();
             $mobiles = [];

@@ -15,6 +15,9 @@
           <code>{approver_name}</code> تأییدکننده،
           <code>{comment}</code> توضیحات
         </p>
+        <p class="ns-hint">
+        جهت غیرفعال کردن ارسال پیام، متن پیام را خالی قرار دهید. 
+        </p>
 
         <div class="ns-tpl-list">
           <div v-for="tpl in templates" :key="tpl.key" class="ns-tpl-item">
