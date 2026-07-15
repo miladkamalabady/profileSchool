@@ -195,7 +195,20 @@ class BaleHelper {
                 $requesterMobile = $u['mobile'] ?? '';
             } catch (Throwable $e) {}
         }
-
+//بازگشت مدیرمستقیم
+if(empty($newStep)){
+        $tplM = $settings['tpl_submit_manager'] ?? '';
+        if ($tplM && !empty($req['manager_national_code'])) {
+            try {
+                $s = getDB()->prepare("SELECT mobile FROM users WHERE national_code=:nc LIMIT 1");
+                $s->execute([':nc' => $req['manager_national_code']]);
+                $mgr = $s->fetch();
+                if ($mgr && $mgr['mobile']) {
+                    self::send($mgr['mobile'], self::render($tplM, $vars));
+                }
+            } catch (Throwable $e) {}
+        }
+}
         // انتخاب قالب مناسب برای متقاضی
         if ($action === 'approved' && $newStatus === 'approved') {
             $tpl = $settings['tpl_approved_final'] ?? '';
@@ -211,6 +224,7 @@ class BaleHelper {
             self::send($requesterMobile, self::render($tpl, $vars));
         }
 
+                    
         // اطلاع به صاحب کارتابل مرحله بعد
         if (($action === 'approved' && $newStatus === 'pending' )|| $action === 'returned') {
             $tplStep = $settings['tpl_approved_step'] ?? '';
@@ -221,12 +235,13 @@ class BaleHelper {
     }
 
     private static function notifyNextStepOwners(array $req, int $newStep, string $message): void {
-        self::send('09186283451', $newStep);
+        
         try {
             $db      = getDB();
             $mobiles = [];
 
             if ($newStep === 1) {
+                
                 // مدیر پروژه سامانه
                 $zoneColMap = [
                     'region'      => 'manager_nc_region',
@@ -234,8 +249,9 @@ class BaleHelper {
                     'headquarter' => 'manager_nc_headquarter',
                 ];
                 $col = $zoneColMap[$req['access_zone']] ?? null;
+                 //self::send('09186283451', "SELECT national_code AS pm_nc FROM system_managers WHERE system_code ='{$req['system_code']}' and zone_type ='{$req['access_zone']}' LIMIT 1");
                 if ($col) {
-                    $s = $db->prepare("SELECT `{$col}` AS pm_nc FROM systems WHERE code=:sc LIMIT 1");
+                    $s = $db->prepare("SELECT national_code AS pm_nc FROM system_managers WHERE system_code =:sc and zone_type ='{$req['access_zone']}' LIMIT 1");
                     $s->execute([':sc' => $req['system_code']]);
                     $sys = $s->fetch();
                     if ($sys && $sys['pm_nc']) {
@@ -266,6 +282,7 @@ class BaleHelper {
             }
 
             foreach (array_unique($mobiles) as $mobile) {
+               
                 self::send($mobile, $message);
             }
         } catch (Throwable $e) {}

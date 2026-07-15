@@ -49,6 +49,7 @@ try {
         case '/System/AdminToggle':       $system->adminToggle();       break;
 
         // ===== مدیریت ادمین =====
+        case '/Admin/GetRequestFilterOptions':       $admin->getRequestFilterOptions();       break;
         case '/Admin/GetAllUsers':    $admin->getAllUsers();    break;
         case '/Admin/GetAllRequests': $admin->getAllRequests(); break;
         case '/Admin/GetAllRoles':    $admin->getAllRoles();    break;

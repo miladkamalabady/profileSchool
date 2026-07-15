@@ -23,6 +23,13 @@ class AccessRequestController {
                 errorResponse("فیلد $f الزامی است");
         }
 
+        if ((int)($b['manager_is_manual'] ?? 0) === 1) {
+            if (empty(trim($b['automation_letter_number'] ?? '')))
+                errorResponse('شماره نامه اتوماسیون الزامی است');
+            if (empty(trim($b['automation_letter_date'] ?? '')))
+                errorResponse('تاریخ نامه اتوماسیون الزامی است');
+        }
+
         $nc = $user['national_code'];
         $requesterPersonnelCode = trim($b['requester_personnel_code'] ?? '') ?: ($user['personnel_code'] ?? '');
         $requesterUnitDes = trim($b['requester_unit_des'] ?? '')
@@ -36,6 +43,7 @@ class AccessRequestController {
         $db->prepare("
             INSERT INTO access_requests (
                 letter_number, letter_date,
+                automation_letter_number, automation_letter_date,
                 subject, classification_level, access_zone, access_level,
                 system_code, system_title, access_role, entry_gateway, username,
                 requester_national_code, requester_full_name, requester_personnel_code,
@@ -44,6 +52,7 @@ class AccessRequestController {
                 manager_is_manual, status, current_step
             ) VALUES (
                 :ln, :ld,
+                :aln, :ald,
                 :subj, :cl, :az, :al,
                 :sc, :st, :ar, :eg, :un,
                 :rnc, :rfn, :rpc,
@@ -54,6 +63,8 @@ class AccessRequestController {
         ")->execute([
             ':ln'    => trim($b['letter_number']           ?? ''),
             ':ld'    => trim($b['letter_date']             ?? ''),
+            ':aln'   => trim($b['automation_letter_number'] ?? ''),
+            ':ald'   => trim($b['automation_letter_date']   ?? ''),
             ':subj'  => trim($b['subject']),
             ':cl'    => trim($b['classification_level']),
             ':az'    => trim($b['access_zone']),

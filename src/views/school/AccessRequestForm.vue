@@ -8,6 +8,18 @@
         <div class="header-left">فرم تعهد دسترسی به داریابی‌های اطلاعاتی (تجهیزات - سامانه)</div>
       </div>
 
+      <!-- ===== شماره و تاریخ نامه (نمایشی) ===== -->
+      <div class="form-row-border system-fields-row">
+        <div class="form-field-group border-start">
+          <span class="field-label">شماره نامه:</span>
+          <span class="field-value">{{ form.letterNumber }}</span>
+        </div>
+        <div class="form-field-group">
+          <span class="field-label">تاریخ نامه:</span>
+          <span class="field-value">{{ form.letterDate }}</span>
+        </div>
+      </div>
+
       <!-- ===== پیش‌متن ===== -->
       <div class="preamble-section text-center">
         <div class="basmala">بسمه تعالی</div>
@@ -160,13 +172,23 @@
       <!-- ===== مستندات پیوست ===== -->
       <div class="section-title">مستندات پیوست درخواست</div>
       <div class="form-row-border attachment-row">
-        <div class="form-field-group border-start">
-          <span class="field-label">شماره نامه:</span>
-          <span class="field-value">{{ form.letterNumber }}</span>
+        <div :class="['form-field-group border-start', { 'needs-fill': currentEmptyField === 'automationLetterNumber' }]">
+          <label class="field-label">شماره نامه اتوماسیون:</label>
+          <input
+            type="text"
+            class="field-input"
+            v-model="form.automationLetterNumber"
+            :placeholder="managerIsManual ? 'الزامی است' : 'اختیاری'"
+          />
         </div>
-        <div class="form-field-group">
-          <span class="field-label">تاریخ نامه:</span>
-          <span class="field-value">{{ form.letterDate }}</span>
+        <div :class="['form-field-group', { 'needs-fill': currentEmptyField === 'automationLetterDate' }]">
+          <label class="field-label">تاریخ نامه اتوماسیون:</label>
+          <input
+            type="text"
+            class="field-input"
+            v-model="form.automationLetterDate"
+            :placeholder="managerIsManual ? 'الزامی است' : 'اختیاری'"
+          />
         </div>
       </div>
 
@@ -305,6 +327,8 @@ export default {
         username: '',
         letterNumber: '',
         letterDate: '',
+        automationLetterNumber: '',
+        automationLetterDate: '',
       },
       systems: [],
       roles: [],
@@ -363,6 +387,10 @@ export default {
       if (!this.form.systemCode)           return 'systemCode'
       if (!this.form.accessRole)           return 'accessRole'
       if (!this.managerNationalCode)       return 'managerNationalCode'
+      if (this.managerIsManual) {
+        if (!this.form.automationLetterNumber) return 'automationLetterNumber'
+        if (!this.form.automationLetterDate)   return 'automationLetterDate'
+      }
       return null
     },
     managerNationalCode() {
@@ -546,6 +574,8 @@ export default {
         const res = await axios.post(`${apiHerasatUrl}/AccessRequest/Submit`, {
           letter_number:            this.form.letterNumber,
           letter_date:              this.form.letterDate,
+          automation_letter_number: this.managerIsManual ? this.form.automationLetterNumber : '',
+          automation_letter_date:   this.managerIsManual ? this.form.automationLetterDate   : '',
           subject:                  this.form.subject,
           classification_level:     this.form.classificationLevel,
           access_zone:              this.form.accessZone,

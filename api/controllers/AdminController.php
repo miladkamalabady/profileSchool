@@ -266,13 +266,24 @@ class AdminController {
     // ==========================================================
 
     // GET /Admin/GetAllRequests
+    // query: search?, status?, system_code?, access_role?, date_from?, date_to?, page?, page_size?
     public function getAllRequests() {
         requireMethod('GET');
         $caller = requireAnyAdmin();
         $db = getDB();
 
-        // فیلتر درخواست‌ها بر اساس سطح دسترسی ادمین
-        $where  = '1=1';
+        $search    = trim($_GET['search']      ?? '');
+        $status    = trim($_GET['status']      ?? '');
+        $systemCode= trim($_GET['system_code'] ?? '');
+        $accessRole= trim($_GET['access_role'] ?? '');
+        $dateFrom  = trim($_GET['date_from']   ?? ''); // YYYY-MM-DD (میلادی)
+        $dateTo    = trim($_GET['date_to']     ?? ''); // YYYY-MM-DD (میلادی)
+        $page      = max(1, (int)($_GET['page']      ?? 1));
+        $pageSize  = (int)($_GET['page_size'] ?? 10);
+        $pageSize  = $pageSize > 0 ? min($pageSize, 100) : 10; // حداکثر ۱۰۰ رکورد در هر درخواست
+
+        // فیلتر دسترسی ادمین بر اساس سطح
+        $conds  = [];
         $params = [];
 
         if (!$caller['is_superadmin']) {
@@ -281,27 +292,109 @@ class AdminController {
                 if ($a['level'] === 'headquarter') { $hasHQ = true; break; }
             }
             if (!$hasHQ) {
-                $conds = [];
+                $scopeConds = [];
                 foreach ($caller['assignments'] as $idx => $a) {
                     if ($a['level'] === 'province') {
                         $kp = ':prov' . $idx;
-                        $conds[] = "ar.requester_province = $kp";
+                        $scopeConds[] = "ar.requester_province = $kp";
                         $params[$kp] = $a['province_code'];
                     } elseif ($a['level'] === 'region') {
                         $kp = ':rprov' . $idx;
                         $kr = ':rreg'  . $idx;
-                        $conds[] = "(ar.requester_province = $kp AND ar.requester_region = $kr)";
+                        $scopeConds[] = "(ar.requester_province = $kp AND ar.requester_region = $kr)";
                         $params[$kp] = $a['province_code'];
                         $params[$kr] = $a['region_code'];
                     }
                 }
-                if (!$conds) {
-                    jsonResponse(['status' => true, 'data' => []]);
+                if (!$scopeConds) {
+                    jsonResponse(['status' => true, 'data' => [], 'total' => 0, 'page' => $page, 'page_size' => $pageSize, 'total_pages' => 1]);
                     return;
                 }
-                $where = '(' . implode(' OR ', $conds) . ')';
+                $conds[] = '(' . implode(' OR ', $scopeConds) . ')';
             }
         }
+
+        // جستجو (نام کاربر، کد ملی، سامانه) — از دیتابیس
+        if ($search !== '') {
+            $conds[] = "(
+                CONCAT(u.first_name,' ',u.last_name) LIKE :search1
+                OR ar.requester_full_name LIKE :search2
+                OR ar.requester_national_code LIKE :search3
+                OR s.name LIKE :search4
+                OR ar.system_title LIKE :search5
+            )";
+            $like = '%' . $search . '%';
+            $params[':search1'] = $like;
+            $params[':search2'] = $like;
+            $params[':search3'] = $like;
+            $params[':search4'] = $like;
+            $params[':search5'] = $like;
+        }
+
+        if ($status !== '') {
+            $conds[] = 'ar.status = :status';
+            $params[':status'] = $status;
+        }
+        if ($systemCode !== '') {
+            $conds[] = 'ar.system_code = :system_code';
+            $params[':system_code'] = $systemCode;
+        }
+        if ($accessRole !== '') {
+            $conds[] = 'ar.access_role = :access_role';
+            $params[':access_role'] = $accessRole;
+        }
+        if ($dateFrom !== '') {
+            $conds[] = 'ar.created_at >= :date_from';
+            $params[':date_from'] = $dateFrom . ' 00:00:00';
+        }
+        if ($dateTo !== '') {
+            $conds[] = 'ar.created_at <= :date_to';
+            $params[':date_to'] = $dateTo . ' 23:59:59';
+        }
+
+        $where = $conds ? implode(' AND ', $conds) : '1=1';
+
+        // شمارش کل رکوردها (برای صفحه‌بندی)
+        $countStmt = $db->prepare("
+            SELECT COUNT(*)
+            FROM access_requests ar
+            LEFT JOIN users   u ON u.national_code = ar.requester_national_code
+            LEFT JOIN systems s ON s.code = ar.system_code
+            WHERE $where
+        ");
+        $countStmt->execute($params);
+        $total      = (int)$countStmt->fetchColumn();
+        $totalPages = max(1, (int)ceil($total / $pageSize));
+        $page       = min($page, $totalPages);
+        $offset     = ($page - 1) * $pageSize;
+
+        // شمار درخواست‌ها به تفکیک وضعیت — برای کارت‌های آمار
+        $statusStmt = $db->prepare("
+            SELECT ar.status, COUNT(*) AS cnt
+            FROM access_requests ar
+            LEFT JOIN users   u ON u.national_code = ar.requester_national_code
+            LEFT JOIN systems s ON s.code = ar.system_code
+            WHERE $where
+            GROUP BY ar.status
+        ");
+        $statusStmt->execute($params);
+        $statusCounts = [];
+        foreach ($statusStmt->fetchAll(PDO::FETCH_ASSOC) as $sc) {
+            $statusCounts[$sc['status']] = (int)$sc['cnt'];
+        }
+
+        // نمودار میزان درخواست‌ها بر اساس سامانه — بر اساس همان فیلترها، مستقل از صفحه‌بندی
+        $chartStmt = $db->prepare("
+            SELECT COALESCE(s.name, ar.system_title, 'نامشخص') AS system_name, COUNT(*) AS cnt
+            FROM access_requests ar
+            LEFT JOIN users   u ON u.national_code = ar.requester_national_code
+            LEFT JOIN systems s ON s.code = ar.system_code
+            WHERE $where
+            GROUP BY system_name
+            ORDER BY cnt DESC
+        ");
+        $chartStmt->execute($params);
+        $chart = $chartStmt->fetchAll(PDO::FETCH_ASSOC);
 
         $stmt = $db->prepare("
             SELECT ar.*,
@@ -312,8 +405,12 @@ class AdminController {
             LEFT JOIN systems s ON s.code = ar.system_code
             WHERE $where
             ORDER BY ar.created_at DESC
+            LIMIT :limit OFFSET :offset
         ");
-        $stmt->execute($params);
+        foreach ($params as $k => $v) $stmt->bindValue($k, $v);
+        $stmt->bindValue(':limit',  $pageSize, PDO::PARAM_INT);
+        $stmt->bindValue(':offset', $offset,   PDO::PARAM_INT);
+        $stmt->execute();
         $rows = $stmt->fetchAll();
 
         // پرکردن اطلاعات کارتابل
@@ -354,11 +451,10 @@ class AdminController {
                     $um->execute([':nc' => $mnc]);
                     $ur = $um->fetch();
                     $r['inbox_holder_nc']   = $mnc;
-                    $r['inbox_holder_name'] = $ur ? $ur['fn'] : $mnc;
+                    $r['inbox_holder_name'] = $ur['fn'] ?? $mnc;
                     $r['inbox_step_label']  = 'مدیر بالادستی';
                 }
             } elseif ($step === 1) {
-                // اولویت: منطقه > استان > ستاد
                 $found = null;
                 foreach (['region' => [$reqProv, $reqReg], 'province' => [$reqProv, ''], 'headquarter' => ['', '']] as $zt => $loc) {
                     $pmStmt->execute([':sc' => $r['system_code'], ':zt' => $zt, ':prov' => $loc[0], ':reg' => $loc[1]]);
@@ -381,7 +477,40 @@ class AdminController {
             }
         }
 
-        jsonResponse(['status' => true, 'data' => $rows]);
+        jsonResponse([
+            'status'      => true,
+            'data'        => $rows,
+            'total'       => $total,
+            'page'        => $page,
+            'page_size'   => $pageSize,
+            'total_pages' => $totalPages,
+            'chart'         => $chart,
+            'status_counts' => $statusCounts,
+        ]);
+    }
+
+    // GET /Admin/GetRequestFilterOptions
+    // گزینه‌های فیلتر سامانه و نقش برای کارتابل گزارش‌ها
+    public function getRequestFilterOptions() {
+        requireMethod('GET');
+        requireAnyAdmin();
+        $db = getDB();
+
+        $systems = $db->query("
+            SELECT DISTINCT s.code, s.name
+            FROM access_requests ar
+            LEFT JOIN systems s ON s.code = ar.system_code
+            WHERE s.code IS NOT NULL
+            ORDER BY s.name
+        ")->fetchAll(PDO::FETCH_ASSOC);
+
+        $roles = $db->query("
+            SELECT DISTINCT access_role FROM access_requests
+            WHERE access_role IS NOT NULL AND access_role <> ''
+            ORDER BY access_role
+        ")->fetchAll(PDO::FETCH_COLUMN);
+
+        jsonResponse(['status' => true, 'systems' => $systems, 'roles' => $roles]);
     }
 
     // GET /Admin/GetRequestDetail?id=xxx
@@ -397,7 +526,7 @@ class AdminController {
             SELECT ar.*,
                    CONCAT(u.first_name,' ',u.last_name) AS user_full_name,
                    COALESCE(NULLIF(ar.requester_position,''), u.position) AS requester_position_resolved,
-                   s.name AS system_name,
+                   s.name AS system_name,ar.automation_letter_date ,ar.automation_letter_number,
                    COALESCE(zp.name, ar.requester_province) AS requester_province_name,
                    COALESCE(zr.name, ar.requester_region)   AS requester_region_name
             FROM access_requests ar
@@ -415,8 +544,14 @@ class AdminController {
         $row['requester_region']   = $row['requester_region_name'];
 
         $hStmt = $db->prepare("
-            SELECT step, role_name, approver_national_code, approver_name, action, comment, created_at
-            FROM access_request_history WHERE request_id = :id ORDER BY created_at ASC
+            SELECT * FROM (
+                SELECT step, role_name, approver_national_code, approver_name, action, comment, created_at
+                FROM access_request_history
+                WHERE request_id = :id
+                ORDER BY created_at DESC
+                LIMIT 100
+            ) t
+            ORDER BY created_at ASC
         ");
         $hStmt->execute([':id' => $id]);
 

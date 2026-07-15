@@ -150,6 +150,8 @@
             <div class="rr-detail-section">
               <div class="rr-section-title">اطلاعات درخواست</div>
               <div class="rr-field"><span class="rr-field-label">شماره نامه:</span><span>{{ detailData.letter_number || '—' }}</span></div>
+              <div class="rr-field" v-if="detailData.automation_letter_number"><span class="rr-field-label">شماره نامه اتوماسیون:</span><span>{{ detailData.automation_letter_number }}</span></div>
+              <div class="rr-field" v-if="detailData.automation_letter_date"><span class="rr-field-label">تاریخ نامه اتوماسیون:</span><span>{{ detailData.automation_letter_date }}</span></div>
               <div class="rr-field"><span class="rr-field-label">موضوع:</span><span>{{ subjectLabel(detailData.subject) }}</span></div>
               <div class="rr-field"><span class="rr-field-label">سامانه:</span><span>{{ detailData.system_name || detailData.system_title || '—' }}</span></div>
               <div class="rr-field"><span class="rr-field-label">نقش:</span><span>{{ detailData.access_role || '—' }}</span></div>
@@ -165,6 +167,7 @@
               <div class="rr-field"><span class="rr-field-label">نام:</span><span>{{ detailData.requester_full_name || '—' }}</span></div>
               <div class="rr-field"><span class="rr-field-label">کد ملی:</span><span>{{ detailData.requester_national_code || '—' }}</span></div>
               <div class="rr-field"><span class="rr-field-label">سمت:</span><span>{{ detailData.requester_position || '—' }}</span></div>
+              <div class="rr-field"><span class="rr-field-label">واحد سازمانی:</span><span>{{ detailData.requester_unit_des }}</span></div>
               <div class="rr-field"><span class="rr-field-label">استان:</span><span>{{ detailData.requester_province || '—' }}</span></div>
               <div class="rr-field"><span class="rr-field-label">منطقه:</span><span>{{ detailData.requester_region || '—' }}</span></div>
             </div>

@@ -119,42 +119,37 @@ class SystemController {
         if (!$systemCode || !$zone)
             errorResponse('کد سامانه و حوزه الزامی است');
 
-        if (!in_array($zone, ['region', 'province', 'headquarter']))
+        $allowed = ['region' => 'manager_nc_region', 'province' => 'manager_nc_province', 'headquarter' => 'manager_nc_headquarter'];
+        if (!isset($allowed[$zone]))
             errorResponse('حوزه باید یکی از region، province یا headquarter باشد');
 
-        $provinceCode = trim(getQueryParam('province_code', ''));
-        $regionCode   = trim(getQueryParam('region_code', ''));
-        $db           = getDB();
+        $col  = $allowed[$zone];
+        $db   = getDB();
 
-        $candidates = [];
-        if ($zone === 'region') {
-            $candidates[] = ['region', $provinceCode, $regionCode];
-            $candidates[] = ['province', $provinceCode, ''];
-        } elseif ($zone === 'province') {
-            $candidates[] = ['province', $provinceCode, ''];
+        $stmt = $db->prepare("SELECT {$col} AS manager_nc FROM systems WHERE code = :code AND is_active = 1");
+        $stmt->execute([':code' => $systemCode]);
+        $sys = $stmt->fetch();
+
+        if (!$sys || !$sys['manager_nc']) {
+            jsonResponse(['status' => true, 'manager' => null]);
+            return;
         }
-        $candidates[] = ['headquarter', '', ''];
 
         $stmt = $db->prepare("
-            SELECT sm.national_code, CONCAT(u.first_name, ' ', u.last_name) AS full_name, u.position
-            FROM system_managers sm
-            LEFT JOIN users u ON u.national_code = sm.national_code
-            WHERE sm.system_code = :sc AND sm.zone_type = :zt
-              AND sm.province_code = :prov AND sm.region_code = :reg
+            SELECT national_code,
+                   CONCAT(first_name, ' ', last_name) AS full_name,
+                   position
+            FROM users
+            WHERE national_code = :nc
             LIMIT 1
         ");
+        $stmt->execute([':nc' => $sys['manager_nc']]);
+        $manager = $stmt->fetch();
 
-        foreach ($candidates as $candidate) {
-            [$zoneType, $prov, $reg] = $candidate;
-            $stmt->execute([':sc' => $systemCode, ':zt' => $zoneType, ':prov' => $prov, ':reg' => $reg]);
-            $manager = $stmt->fetch();
-            if ($manager) {
-                jsonResponse(['status' => true, 'manager' => $manager]);
-                return;
-            }
-        }
-
-        jsonResponse(['status' => true, 'manager' => null]);
+        jsonResponse([
+            'status'  => true,
+            'manager' => $manager ?: null,
+        ]);
     }
 
     // GET /System/AdminGetAll — لیست همه سامانه‌ها با تعداد درخواست (همه ادمین‌ها برای تخصیص PM)

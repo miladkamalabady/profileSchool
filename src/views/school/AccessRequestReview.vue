@@ -124,6 +124,14 @@
               <span class="hs-info-label">تاریخ نامه:</span>
               <span class="hs-info-val">{{ request.letterDate }}</span>
             </div>
+            <div class="hs-info-item" v-if="request.automationLetterNumber">
+              <span class="hs-info-label">شماره نامه اتوماسیون:</span>
+              <span class="hs-info-val">{{ request.automationLetterNumber }}</span>
+            </div>
+            <div class="hs-info-item" v-if="request.automationLetterDate">
+              <span class="hs-info-label">تاریخ نامه اتوماسیون:</span>
+              <span class="hs-info-val">{{ request.automationLetterDate }}</span>
+            </div>
             <div class="hs-info-item">
               <span class="hs-info-label">صادره از واحد:</span>
               <span class="hs-info-val">{{ request.issuingUnit }}</span>
@@ -380,6 +388,8 @@ export default {
           id:                  d.id,
           letterNumber:        d.letter_number,
           letterDate:          d.letter_date,
+          automationLetterNumber: d.automation_letter_number,
+          automationLetterDate:   d.automation_letter_date,
           subject:             d.subject,
           classificationLevel: d.classification_level,
           accessZone:          d.access_zone,
