@@ -22,25 +22,25 @@ const routes = [
     path: "/access-request",
     name: "accessRequestList",
     component: () => import("./views/school/AccessRequestList"),
-    meta: { title: 'لیست درخواست‌های دسترسی' },
+    meta: { title: 'لیست درخواست‌های دسترسی',loginRequired: true, },
   },
   {
     path: "/access-request/new",
     name: "accessRequestForm",
     component: () => import("./views/school/AccessRequestForm"),
-    meta: { title: 'فرم درخواست دسترسی' },
+    meta: { title: 'فرم درخواست دسترسی',loginRequired: true, },
   },
   {
     path: "/access-request/review/:id?",
     name: "accessRequestReview",
     component: () => import("./views/school/AccessRequestReview"),
-    meta: { title: 'بررسی درخواست دسترسی' },
+    meta: { title: 'بررسی درخواست دسترسی',loginRequired: true, },
   },
 
   {
     name: "home",
     path: '/home',
-    redirect: { name: 'accessRequestList' },
+    redirect: { name: 'accessRequestList',loginRequired: true, },
   },
   // ===== Admin =====
   {

@@ -12,7 +12,7 @@
                 <b-button type="submit" variant="primary" class="btn-shadow" @click="goBack">{{
                   $t("pages.go-back-home")
                 }}</b-button>
-                <b-button type="submit" variant="danger" class="btn-shadow" @click="goBack1">خروج</b-button>
+                <b-button type="submit" variant="danger" class="btn-shadow "><a style="color:#fff" href="https://my.medu.ir">خروج</a></b-button>
               </div>
             </b-card>
           </b-colxx>

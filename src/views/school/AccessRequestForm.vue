@@ -206,39 +206,130 @@
 
       <!-- ===== مدیر بالادستی ===== -->
       <div class="section-title">مدیر بالادستی</div>
-      <div class="form-row-border">
-        <div :class="['form-field-group border-start', { 'needs-fill': currentEmptyField === 'managerNationalCode' }]">
-          <span class="field-label">نام مدیر:</span>
-          <span class="field-value text-muted" v-if="loadingManager">در حال دریافت...</span>
-          <template v-else-if="managerNotFound">
-            <span class="manager-not-found-txt">شناسایی نشد —</span>
-            <input
-              type="text"
-              :class="['field-input', 'manager-nc-input', { 'manager-nc-invalid': managerNcError }]"
-              v-model="managerNcInput"
-              placeholder="کدملی مدیر را وارد کنید"
-              maxlength="10"
-              :disabled="managerLookingUp"
-              @keyup.enter="confirmManagerNc"
-              @input="managerNcError = ''"
-            />
-            <button type="button" class="manager-confirm-btn" @click="confirmManagerNc"
-              :disabled="managerNcInput.trim().length < 10 || managerLookingUp">
-              {{ managerLookingUp ? '...' : 'تأیید' }}
-            </button>
-            <span v-if="managerNcError" class="manager-nc-error-txt">{{ managerNcError }}</span>
-          </template>
-          <template v-else>
-            <span class="field-value">{{ managerFullName || (managerNotFoundWarning ? managernational_id : '—') }}</span>
-            <span v-if="managerIsManual && !managerNotFoundWarning" class="manager-manual-badge">ورود دستی</span>
-            <span v-if="managerNotFoundWarning" class="manager-warn-badge">⚠ یافت نشد — پس از ثبت باید تکمیل شود</span>
-          </template>
+<div class="form-row-border">
+
+  <div class="form-field-group border-start">
+
+    <span class="field-label">مدیرهای بالادستی:</span>
+
+    <span v-if="loadingManager" class="field-value text-muted">
+      در حال دریافت...
+    </span>
+
+    <template v-else-if="managerList.length">
+
+      <div
+        v-for="(manager, index) in managerList"
+        :key="manager.national_code || index"
+        class="manager-item"
+        :class="{ 'manager-selected': index === 0 }"
+        :style="{ cursor: index === 0 ? 'default' : 'pointer' }"
+        @click="index !== 0 && selectManager(index)"
+      >
+
+        <span class="manager-number">
+          {{ index + 1 }}.
+        </span>
+
+        <div class="manager-info">
+
+          <div class="manager-name">
+            {{ manager.full_name || '—' }}
+          </div>
+
+          <div class="manager-position">
+            {{ manager.position || '—' }}
+          </div>
+
+          <div class="manager-national-code">
+            کد ملی: {{ manager.national_code }}
+          </div>
+
         </div>
-        <div class="form-field-group">
-          <span class="field-label">پست سازمانی:</span>
-          <span class="field-value">{{ managerPosition || '—' }}</span>
-        </div>
+
+        <span
+          v-if="manager.manual"
+          class="manager-manual-badge"
+        >
+          ثبت دستی
+        </span>
+
+        <span
+          v-if="index === 0"
+          class="manager-current-badge"
+        >
+          مدیر انتخاب‌شده
+        </span>
+
       </div>
+
+    </template>
+
+    <template v-else-if="managerNotFound">
+
+      <span class="manager-not-found-txt">
+        مدیر شناسایی نشد
+      </span>
+
+    </template>
+
+  </div>
+
+</div>
+
+<!-- اصلاح مدیر -->
+<div class="manager-correction-box">
+
+  <div class="manager-correction-title">
+    مدیر نمایش داده‌شده صحیح نیست؟
+  </div>
+
+  <div class="manager-correction-description">
+    در صورت اشتباه بودن مدیر نمایش داده‌شده، کد ملی مدیر صحیح را وارد کنید.
+  </div>
+
+  <span
+    v-if="managerNotFoundWarning"
+    class="manager-warn-badge"
+  >
+    ⚠ این کد ملی در سامانه یافت نشد؛ به صورت دستی ثبت شد 
+  </span>
+
+  <div class="manager-correction-row">
+
+    <input
+      type="text"
+      class="field-input manager-nc-input"
+      v-model="managerNcInput"
+      placeholder="کد ملی مدیر صحیح"
+      maxlength="10"
+      @input="managerNcError = ''"
+      @keyup.enter="confirmManagerNc"
+      :disabled="managerLookingUp"
+    />
+
+    <button
+      type="button"
+      class="manager-confirm-btn"
+      @click="confirmManagerNc"
+      :disabled="
+        managerNcInput.trim().length !== 10 ||
+        managerLookingUp
+      "
+    >
+      {{ managerLookingUp ? 'در حال بررسی...' : 'تأیید مدیر' }}
+    </button>
+
+  </div>
+
+  <span
+    v-if="managerNcError"
+    class="manager-nc-error-txt"
+  >
+    {{ managerNcError }}
+  </span>
+
+</div>
 
       <!-- ===== پاورقی ===== -->
       <div class="footer-notes">
@@ -334,6 +425,7 @@ export default {
       roles: [],
       loadingSystems: false,
       loadingRoles: false,
+      managerList: [],
       managerFullName: '',
       managernational_id: '',
       managerPosition: '',
@@ -438,6 +530,7 @@ export default {
     },
   },
   methods: {
+    
     async refreshUser() {
       const token = this.currentUser?.token
       if (!token) return
@@ -498,71 +591,178 @@ export default {
       }
     },
 
-    async loadManager() {
-      const nc = this.requester.nationalCode
-      if (!nc) return
-      this.loadingManager        = true
-      this.managerNotFound       = false
-      this.managerNotFoundWarning = false
-      this.managerIsManual       = false
-      try {
-        const res = await axios.get(`${apiHerasatUrl}/User/GetManager`, {
-          params: { national_code: nc }
-        })
-        if (res.data?.status && res.data.manager) {
-          this.managerFullName    = res.data.manager.full_name
-          this.managernational_id = res.data.manager.national_code
-          this.managerPosition    = res.data.manager.position
-        } else {
-          this.managerNotFound = true
-        }
-      } catch {
-        this.managerNotFound = true
-      } finally {
-        this.loadingManager = false
-      }
-    },
+acceptManualManagerNc(nc) {
+  // مدیر یافت نشد، اما کد ملی وارد شده باید پذیرفته شود (فقط با هشدار)
+  const manualManager = {
+    national_code: nc,
+    full_name: '',
+    position: '',
+    personnel_code: '',
+    mobile: '',
+    manual: true,
+  }
 
-    async confirmManagerNc() {
-      const nc = normalizeNationalCode(this.managerNcInput)
-      this.managerNcInput = nc
-      if (!nc || nc.length !== 10) {
-        this.managerNcError = 'کد ملی مدیر باید ۱۰ رقم باشد'
-        return
+  this.managerList = [
+    manualManager,
+    ...this.managerList.filter(x => x.national_code !== nc)
+  ]
+
+  this.managernational_id = nc
+  this.managerFullName    = ''
+  this.managerPosition    = ''
+
+  this.managerIsManual        = true
+  this.managerNotFound        = false
+  this.managerNotFoundWarning = true
+},
+
+selectManager(index) {
+  const selected = this.managerList[index]
+  if (!selected || index === 0) return
+
+  // مدیر انتخاب‌شده را نفر اول لیست قرار می‌دهیم
+  this.managerList = [
+    selected,
+    ...this.managerList.filter((_, i) => i !== index)
+  ]
+
+  this.managerFullName    = selected.full_name || ''
+  this.managernational_id = selected.national_code || ''
+  this.managerPosition    = selected.position || ''
+
+  // چون از لیست رسمی مدیرها انتخاب شده، حالت دستی/هشدار پاک می‌شود
+  this.managerIsManual        = !!selected.manual
+  this.managerNotFound        = false
+  this.managerNotFoundWarning = !!selected.manual
+
+  this.managerNcInput = ''
+  this.managerNcError = ''
+},
+
+async loadManager() {
+  const nc = this.requester.nationalCode
+
+  if (!nc || this.loadingManager) return
+
+  this.loadingManager         = true
+  this.managerNotFound        = false
+  this.managerNotFoundWarning = false
+  this.managerIsManual        = false
+  this.managerList            = []
+
+  try {
+    const res = await axios.get(`${apiHerasatUrl}/User/GetManager`, {
+      params: {
+        national_code: nc
       }
-      this.managerNcError   = ''
-      this.managerLookingUp = true
-      try {
-        const res = await axios.get(`${apiHerasatUrl}/User/GetInfo`, {
-          params: { national_code: nc }
-        })
-        if (res.data?.status && res.data.user) {
-          const u = res.data.user
-          this.managernational_id     = nc
-          this.managerFullName        = u.full_name || ''
-          this.managerPosition        = u.position  || ''
-          this.managerIsManual        = true
-          this.managerNotFound        = false
-          this.managerNotFoundWarning = false
-        } else {
-          this.managernational_id     = nc
-          this.managerFullName        = ''
-          this.managerPosition        = ''
-          this.managerIsManual        = true
-          this.managerNotFound        = false
-          this.managerNotFoundWarning = true
-        }
-      } catch {
-        this.managernational_id     = nc
-        this.managerFullName        = ''
-        this.managerPosition        = ''
-        this.managerIsManual        = true
-        this.managerNotFound        = false
-        this.managerNotFoundWarning = true
-      } finally {
-        this.managerLookingUp = false
+    })
+
+    if (
+      res.data?.status &&
+      Array.isArray(res.data.managers) &&
+      res.data.managers.length
+    ) {
+
+      // همه مدیرها
+      this.managerList = res.data.managers
+
+      // نفر اول برای ثبت درخواست
+      const firstManager = this.managerList[0]
+
+      this.managerFullName    = firstManager.full_name || ''
+      this.managernational_id = firstManager.national_code || ''
+      this.managerPosition    = firstManager.position || ''
+
+    } else {
+      this.managerList = []
+      this.managerNotFound = true
+    }
+
+  } catch (error) {
+    this.managerList = []
+    this.managerNotFound = true
+
+  } finally {
+    this.loadingManager = false
+  }
+},
+
+async confirmManagerNc() {
+  const nc = normalizeNationalCode(this.managerNcInput)
+
+  this.managerNcInput = nc
+  this.managerNcError = ''
+
+  if (!nc || nc.length !== 10) {
+    this.managerNcError = 'کد ملی مدیر باید ۱۰ رقم باشد'
+    return
+  }
+
+  this.managerLookingUp = true
+
+  try {
+
+    const res = await axios.get(`${apiHerasatUrl}/User/GetInfo`, {
+      params: {
+        national_code: nc
       }
-    },
+    })
+
+    if (res.data?.status && res.data.user) {
+
+      const u = res.data.user
+
+      const correctedManager = {
+        national_code: nc,
+        full_name: u.full_name || '',
+        position: u.position || '',
+        personnel_code: u.personnel_code || '',
+        mobile: u.mobile || '',
+        manual: true, // با این‌که در سامانه پیدا شده، از طریق ورود دستی بوده، نه از API مدیر (GetManager)
+      }
+
+      /*
+       * مدیر صحیح را نفر اول لیست قرار می‌دهیم
+       */
+      this.managerList = [
+        correctedManager,
+        ...this.managerList.filter(
+          x => x.national_code !== nc
+        )
+      ]
+
+      /*
+       * مقادیر اصلی فرم
+       * برای ثبت درخواست استفاده می‌شوند
+       */
+      this.managernational_id = nc
+      this.managerFullName = correctedManager.full_name
+      this.managerPosition = correctedManager.position
+
+      this.managerIsManual = true
+      this.managerNotFound = false
+      this.managerNotFoundWarning = false
+
+    } else {
+
+      this.acceptManualManagerNc(nc)
+      this.managerNcError =
+        'مدیری با این کد ملی در سامانه یافت نشد؛ کد ملی به صورت دستی ثبت شد'
+
+    }
+
+  } catch (error) {
+
+    this.acceptManualManagerNc(nc)
+    this.managerNcError =
+      'مدیری با این کد ملی در سامانه یافت نشد؛ کد ملی به صورت دستی ثبت شد'
+
+  } finally {
+
+    this.managerLookingUp = false
+
+  }
+},
 
     async submitForm() {
       if (!this.isFormValid) return
@@ -883,5 +1083,156 @@ export default {
   .submit-section { display: none; }
   .result-msg { display: none; }
   .access-form-wrapper { background: #fff; padding: 0; }
+}
+/* =========================
+   لیست مدیران
+========================= */
+
+.manager-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-bottom: 8px;
+  border: 1px solid #e1e5ea;
+  border-radius: 8px;
+  background: #fff;
+  transition: all 0.2s ease;
+}
+
+.manager-item:last-child {
+  margin-bottom: 0;
+}
+
+.manager-item:hover {
+  border-color: #c8ced6;
+  background: #fafbfc;
+}
+
+/* مدیر انتخاب‌شده */
+.manager-item.manager-selected {
+  border-color: #198754;
+  background: #f1fbf5;
+  box-shadow: 0 0 0 1px rgba(25, 135, 84, 0.08);
+}
+
+.manager-number {
+  min-width: 25px;
+  font-weight: 700;
+  color: #6c757d;
+  text-align: center;
+}
+
+.manager-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.manager-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: #212529;
+  margin-bottom: 4px;
+}
+
+.manager-position {
+  font-size: 12px;
+  color: #6c757d;
+  margin-bottom: 3px;
+}
+
+.manager-national-code {
+  font-size: 11px;
+  color: #8a9199;
+  direction: ltr;
+  text-align: right;
+}
+
+/* برچسب مدیر انتخاب‌شده */
+.manager-current-badge {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 10px;
+  border-radius: 20px;
+  background: #198754;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* مدیر پیدا نشد */
+.manager-not-found-txt {
+  color: #dc3545;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* =========================
+   اصلاح مدیر
+========================= */
+
+.manager-correction-box {
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px dashed #cfd4da;
+  border-radius: 8px;
+  background: #fafafa;
+}
+
+.manager-correction-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #343a40;
+  margin-bottom: 5px;
+}
+
+.manager-correction-description {
+  font-size: 12px;
+  color: #6c757d;
+  margin-bottom: 10px;
+}
+
+.manager-correction-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.manager-nc-input {
+  flex: 1;
+  direction: ltr;
+  text-align: right;
+}
+
+.manager-confirm-btn {
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 6px;
+  padding: 9px 16px;
+  background: #0d6efd;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.manager-confirm-btn:hover:not(:disabled) {
+  background: #0b5ed7;
+}
+
+.manager-confirm-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.manager-nc-error-txt {
+  display: block;
+  margin-top: 7px;
+  color: #dc3545;
+  font-size: 11px;
 }
 </style>

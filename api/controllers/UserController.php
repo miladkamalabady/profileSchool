@@ -2,8 +2,27 @@
 
 require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../helpers.php';
-
+const $SSO_BASIC_AUTH_USER=111;
+const $SSO_BASIC_AUTH_PASS=222;
+const $EMPLOYEE_MANAGER_API_KEY="C5EDD2DF-0046-4957-BD27-2FDA7C1FFE54";
+const $UNIT_DES_API_TOKEN="994a3744-30be-4d3f-b964-8f115a1abd80";
 class UserController {
+
+    /**
+     * دسترسی را به کاربرانی که ادمین (سراسری یا بر اساس admin_assignments) هستند محدود می‌کند.
+     */
+    private function requireAdmin(array $currentUser): void {
+        if (!empty($currentUser['is_admin'])) {
+            return;
+        }
+        $db    = getDB();
+        $aStmt = $db->prepare("SELECT COUNT(*) FROM admin_assignments WHERE national_code = :nc");
+        $aStmt->execute([':nc' => $currentUser['national_code']]);
+        if ((int)$aStmt->fetchColumn() > 0) {
+            return;
+        }
+        errorResponse('دسترسی غیرمجاز', 403);
+    }
 
     private function getZoneName(PDO $db, string $code): string {
         if (!$code) return '';
@@ -24,6 +43,16 @@ class UserController {
         if (!$code)
             errorResponse('کد SSO الزامی است');
 
+        // جلوگیری از HTTP Header Injection: فقط کاراکترهای مجاز یک کد OAuth پذیرفته می‌شود
+        if (!preg_match('/^[A-Za-z0-9\-_.]{1,256}$/', $code))
+            errorResponse('کد SSO نامعتبر است');
+
+        $ssoUser = $SSO_BASIC_AUTH_USER;
+        $ssoPass = $SSO_BASIC_AUTH_PASS;
+        if ($ssoUser === false || $ssoPass === false)
+            errorResponse('پیکربندی سرویس SSO ناقص است', 500);
+        $ssoAuthHeader = 'Authorization: Basic ' . base64_encode($ssoUser . ':' . $ssoPass);
+
         $curl = curl_init();
         curl_setopt_array($curl, [
             CURLOPT_URL            => 'https://my1.medu.ir/api/sso/UserInfo',
@@ -34,7 +63,7 @@ class UserController {
             CURLOPT_POSTFIELDS     => '',
             CURLOPT_HTTPHEADER     => [
                 'code: ' . $code,
-                'Authorization: Basic MTExOjIyMg==',
+                $ssoAuthHeader,
                 'Content-Length: 0'
             ],
         ]);
@@ -64,7 +93,7 @@ class UserController {
         $regionCode   = $regionId;
         $provinceCode = (strlen($regionId) >= 2) ? (substr($regionId, 0, -2) . '00') : '';
 
-        $token = bin2hex(random_bytes(32));
+        $token = generateJWT(['national_code' => $nationalCode]);
         $db    = getDB();
 
         $stmt = $db->prepare("SELECT id, is_admin FROM users WHERE national_code = :nc LIMIT 1");
@@ -176,13 +205,16 @@ class UserController {
 
     private static function fetchUnitDes(string $personnelCode): string {
         try {
+            $unitDesToken = $UNIT_DES_API_TOKEN;
+            if (!$unitDesToken) return '';
+
             $ch = curl_init('http://192.168.0.113:5100/api/hokm/SignificationList');
             curl_setopt_array($ch, [
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_POST           => true,
                 CURLOPT_POSTFIELDS     => json_encode(['empId' => $personnelCode]),
                 CURLOPT_HTTPHEADER     => [
-                    'token: 994a3744-30be-4d3f-b964-8f115a1abd80',
+                    'token: ' . $unitDesToken,
                     'Content-Type: application/json',
                 ],
                 CURLOPT_TIMEOUT        => 5,
@@ -208,9 +240,16 @@ class UserController {
     public function getByNationalCode() {
         requireMethod('GET');
 
+        // این متد یک توکن معتبر جدید صادر می‌کند، پس بدون احراز هویت و بررسی نقش ادمین
+        // هر کاربر می‌تواند با حدس زدن کدملی، هویت هر کاربر دیگری را جعل کند (Account Takeover).
+        $currentUser = requireAuth();
+        $this->requireAdmin($currentUser);
+
         $nationalCode = trim(getQueryParam('national_code', ''));
         if (!$nationalCode)
             errorResponse('کد ملی الزامی است');
+        if (!preg_match('/^\d{10}$/', $nationalCode))
+            errorResponse('کدملی باید ۱۰ رقم باشد');
 
         $db   = getDB();
         $stmt = $db->prepare("SELECT * FROM users WHERE national_code = :nc LIMIT 1");
@@ -220,7 +259,7 @@ class UserController {
         if (!$user)
             errorResponse('کاربر با این کد ملی یافت نشد', 404);
 
-        $token = bin2hex(random_bytes(32));
+        $token = generateJWT(['national_code' => $nationalCode]);
         $db->prepare("UPDATE users SET token = :token, last_login = NOW() WHERE national_code = :nc")
            ->execute([':token' => $token, ':nc' => $nationalCode]);
 
@@ -257,9 +296,15 @@ class UserController {
     public function getInfo() {
         requireMethod('GET');
 
+        // بدون این بررسی، هر کاربر (حتی بدون لاگین) می‌توانست با حدس زدن کدملی
+        // اطلاعات شخصی (نام، موبایل، ...) هر کاربر دیگری را ببیند (IDOR).
+        requireAuth();
+
         $nationalCode = trim(getQueryParam('national_code', ''));
         if (!$nationalCode)
             errorResponse('کد ملی الزامی است');
+        if (!preg_match('/^\d{10}$/', $nationalCode))
+            errorResponse('کدملی باید ۱۰ رقم باشد');
 
         $db   = getDB();
         $stmt = $db->prepare("SELECT * FROM users WHERE national_code = :nc LIMIT 1");
@@ -285,50 +330,311 @@ class UserController {
     }
 
     /**
+ * دریافت مدیر کاربر از سرویس پرسنلی.
+ * خروجی سرویس به صورت آرایه است؛ آیتم اول مدیر در نظر گرفته می‌شود.
+ */
+private static function fetchEmployeeManager(string $employeeId): ?array
+{
+    try {
+        $url = 'http://192.168.0.95:8015/api/Employee/GetEmployeeManager?EmployeeId='
+             . urlencode($employeeId);
+
+        $apiKey = $EMPLOYEE_MANAGER_API_KEY;
+        errorResponse($apiKey);
+        if (!$apiKey) return null;
+
+        $ch = curl_init($url);
+
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_HTTPGET         => true,
+            CURLOPT_HTTPHEADER      => [
+                'ApiKey: ' . $apiKey,
+                'Accept: application/json',
+            ],
+            CURLOPT_TIMEOUT        => 8,
+            CURLOPT_CONNECTTIMEOUT => 3,
+        ]);
+
+        $response = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if ($response === false || $httpCode !== 200) {
+            return null;
+        }
+
+        $data = json_decode($response, true);
+
+        if (!is_array($data)) {
+            return null;
+        }
+
+        // اگر پاسخ به شکل { data: [...] } باشد
+        if (isset($data['data']) && is_array($data['data'])) {
+            $data = $data['data'];
+        }
+
+        if (empty($data)) {
+            return null;
+        }
+
+        // اگر فقط یک آبجکت برگشته بود، آن را هم آرایه می‌کنیم
+        if (isset($data['nationalCode']) ||
+            isset($data['NationalCode']) ||
+            isset($data['nationalId']) ||
+            isset($data['NationalID'])) {
+
+            $data = [$data];
+        }
+
+        return array_values($data);
+
+    } catch (Throwable $e) {
+        return null;
+    }
+}
+
+/**
+ * نام فیلدهای سرویس ممکن است با این مقادیر تفاوت داشته باشد؛
+ * در صورت نیاز کلیدها را مطابق پاسخ واقعی سرویس اصلاح کن.
+ */
+private static function getApiValue(array $data, array $keys, string $default = ''): string {
+    foreach ($keys as $key) {
+        if (isset($data[$key]) && $data[$key] !== null && $data[$key] !== '') {
+            return trim((string)$data[$key]);
+        }
+    }
+
+    return $default;
+}
+
+
+    /**
      * GET /User/GetManager?national_code=xxx
      * مدیر بالادستی کاربر را از جدول user_managers برمی‌گرداند
      */
-    public function getManager() {
-        requireMethod('GET');
+public function getManager()
+{
+    requireMethod('GET');
 
-        $nationalCode = trim(getQueryParam('national_code', ''));
-        if (!$nationalCode)
-            errorResponse('کد ملی الزامی است');
+    // بدون احراز هویت، هر کاربر می‌توانست با کدملی دلخواه این متد را صدا بزند و
+    // باعث نوشتن/بروزرسانی رکورد در جداول users و user_managers شود (IDOR + Write).
+    requireAuth();
 
-        $db = getDB();
+    $nationalCode = trim(getQueryParam('national_code', ''));
 
-        // کدملی مدیر را از جدول نگاشت پیدا کن
-        $stmt = $db->prepare("
-            SELECT manager_national_code
-            FROM user_managers
-            WHERE national_code = :nc
-            LIMIT 1
-        ");
-        $stmt->execute([':nc' => $nationalCode]);
-        $row = $stmt->fetch();
+    if (!$nationalCode) {
+        errorResponse('کد ملی الزامی است');
+    }
+    if (!preg_match('/^\d{10}$/', $nationalCode)) {
+        errorResponse('کدملی باید ۱۰ رقم باشد');
+    }
 
-        if (!$row) {
-            jsonResponse(['status' => true, 'manager' => null]);
-            return;
-        }
+    $db = getDB();
 
-        // اطلاعات مدیر را از جدول users بگیر
-        $stmt = $db->prepare("
-            SELECT national_code,
-                   CONCAT(first_name, ' ', last_name) AS full_name,
-                   position
-            FROM users
-            WHERE national_code = :mnc
-            LIMIT 1
-        ");
-        $stmt->execute([':mnc' => $row['manager_national_code']]);
-        $manager = $stmt->fetch();
+    // اطلاعات کاربر
+    $userStmt = $db->prepare("
+        SELECT national_code, personnel_code
+        FROM users
+        WHERE national_code = :nc
+        LIMIT 1
+    ");
 
+    $userStmt->execute([
+        ':nc' => $nationalCode
+    ]);
+
+    $user = $userStmt->fetch();
+
+    if (!$user) {
+        errorResponse('کاربر با این کد ملی یافت نشد', 404);
+    }
+
+    $employeeId = trim((string)($user['personnel_code'] ?? ''));
+
+    if (!$employeeId) {
         jsonResponse([
             'status'  => true,
-            'manager' => $manager ?: null,
+            'managers' => []
         ]);
+        return;
     }
+
+    // دریافت همه مدیرها
+    $apiManagers = self::fetchEmployeeManager($employeeId);
+
+    if (!$apiManagers) {
+        jsonResponse([
+            'status'   => true,
+            'managers' => []
+        ]);
+        return;
+    }
+
+    /*
+     * تبدیل اطلاعات سرویس به ساختار استاندارد
+     */
+    $managers = [];
+
+    foreach ($apiManagers as $apiManager) {
+
+        if (!is_array($apiManager)) {
+            continue;
+        }
+
+        $managerNationalCode = self::getApiValue($apiManager, [
+            'nationalCode',
+            'NationalCode',
+            'nationalId',
+            'NationalID'
+        ]);
+
+        if (!$managerNationalCode) {
+            continue;
+        }
+
+        $firstName = self::getApiValue($apiManager, [
+            'firstName',
+            'FirstName',
+            'name',
+            'Name'
+        ]);
+
+        $lastName = self::getApiValue($apiManager, [
+            'lastName',
+            'LastName',
+            'family',
+            'Family'
+        ]);
+
+        $position = self::getApiValue($apiManager, [
+            'orgPositionDesc',
+            'OrgPositionDesc',
+            'position',
+            'orgUnitTitle'
+        ]);
+
+        $personnelCode = self::getApiValue($apiManager, [
+            'personnelCode',
+            'PersonnelCode',
+            'employeeId',
+            'EmployeeId'
+        ]);
+
+        $mobile = self::getApiValue($apiManager, [
+            'mobile',
+            'Mobile',
+            'mobileNumber',
+            'MobileNumber'
+        ]);
+
+        $managers[] = [
+            'national_code'  => $managerNationalCode,
+            'full_name'      => trim($firstName . ' ' . $lastName),
+            'position'       => $position,
+            'personnel_code' => $personnelCode,
+            'mobile'         => $mobile,
+        ];
+    }
+
+    /*
+     * اگر مدیر پیدا نشد
+     */
+    if (empty($managers)) {
+        jsonResponse([
+            'status'  => true,
+            'managers' => []
+        ]);
+        return;
+    }
+
+    /*
+     * فقط نفر اول در دیتابیس ذخیره می‌شود
+     */
+    $firstManager = $managers[0];
+
+    $managerNationalCode = $firstManager['national_code'];
+
+    // ثبت / بروزرسانی مدیر در users
+    $db->prepare("
+        INSERT INTO users (
+            national_code,
+            first_name,
+            last_name,
+            position,
+            personnel_code,
+            mobile
+        )
+        VALUES (
+            :nc,
+            :fn,
+            :ln,
+            :position,
+            :pc,
+            :mobile
+        )
+        ON DUPLICATE KEY UPDATE
+            first_name = :fn_update,
+            last_name = :ln_update,
+            position = :position_update,
+            personnel_code = :pc_update,
+            mobile = :mobile_update
+    ")->execute([
+        ':nc'              => $managerNationalCode,
+        ':fn'              => explode(' ', $firstManager['full_name'])[0] ?? '',
+        ':ln'              => trim(
+            str_replace(
+                explode(' ', $firstManager['full_name'])[0] ?? '',
+                '',
+                $firstManager['full_name']
+            )
+        ),
+        ':position'        => $firstManager['position'],
+        ':pc'              => $firstManager['personnel_code'],
+        ':mobile'          => $firstManager['mobile'],
+
+        ':fn_update'       => explode(' ', $firstManager['full_name'])[0] ?? '',
+        ':ln_update'       => trim(
+            str_replace(
+                explode(' ', $firstManager['full_name'])[0] ?? '',
+                '',
+                $firstManager['full_name']
+            )
+        ),
+        ':position_update' => $firstManager['position'],
+        ':pc_update'       => $firstManager['personnel_code'],
+        ':mobile_update'   => $firstManager['mobile'],
+    ]);
+
+    /*
+     * ثبت نگاشت فقط برای نفر اول
+     */
+    $db->prepare("
+        INSERT INTO user_managers (
+            national_code,
+            manager_national_code
+        )
+        VALUES (
+            :nc,
+            :mnc
+        )
+        ON DUPLICATE KEY UPDATE
+            manager_national_code = :mnc_update
+    ")->execute([
+        ':nc'         => $nationalCode,
+        ':mnc'        => $managerNationalCode,
+        ':mnc_update' => $managerNationalCode,
+    ]);
+
+    /*
+     * همه مدیرها برای فرانت
+     */
+    jsonResponse([
+        'status'   => true,
+        'managers' => $managers
+    ]);
+}
 
     /**
      * POST /User/SetManager
@@ -337,6 +643,11 @@ class UserController {
      */
     public function setManager() {
         requireMethod('POST');
+
+        // بدون این بررسی، هر کاربر (حتی ناشناس) می‌توانست مدیر بالادستیِ هر کاربر دیگری
+        // را دلخواه تغییر دهد (Broken Access Control / تخریب داده).
+        $currentUser = requireAuth();
+        $this->requireAdmin($currentUser);
 
         $body                = getRequestBody();
         $nationalCode        = trim($body['national_code']         ?? '');
