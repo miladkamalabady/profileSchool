@@ -33,7 +33,7 @@ const routes = [
   {
     path: "/access-request/review/:id?",
     name: "accessRequestReview",
-    component: () => import("./views/school/AccessRequestReview"),
+    component: () => import("./views/school/AccessRequestReviewWithSupervisor"),
     meta: { title: 'بررسی درخواست دسترسی',loginRequired: true, },
   },
 
