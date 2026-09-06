@@ -20,6 +20,58 @@ class BaleHelper {
         }
     }
 
+    /** نرمال‌سازی شماره همراه برای رکوردهای SSO و رکوردهای درج‌شده دستی */
+    private static function normalizePhone(string $phone): string {
+        $phone = strtr(trim($phone), [
+            '۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9',
+            '٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9',
+        ]);
+
+        $phone = preg_replace('/\D+/', '', $phone) ?? '';
+
+        if (strpos($phone, '0098') === 0) {
+            $phone = '0' . substr($phone, 4);
+        } elseif (strpos($phone, '98') === 0 && strlen($phone) === 12) {
+            $phone = '0' . substr($phone, 2);
+        } elseif (strlen($phone) === 10 && strpos($phone, '9') === 0) {
+            $phone = '0' . $phone;
+        }
+
+        return $phone;
+    }
+
+    /**
+     * واکشی کاربر با کدملی؛ fallback برای داده‌هایی که دستی و بدون صفر ابتدایی درج شده‌اند.
+     */
+    private static function findUserByNationalCode(string $nationalCode): array {
+        $nationalCode = strtr(trim($nationalCode), [
+            '۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9',
+            '٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9',
+        ]);
+        $nationalCode = preg_replace('/\D+/', '', $nationalCode) ?? '';
+        if (!$nationalCode) return [];
+
+        try {
+            $s = getDB()->prepare("
+                SELECT national_code, first_name, last_name, mobile
+                FROM users
+                WHERE TRIM(CAST(national_code AS CHAR)) = :nc
+                   OR LPAD(TRIM(CAST(national_code AS CHAR)), 10, '0') = :nc2
+                ORDER BY (TRIM(CAST(national_code AS CHAR)) = :nc3) DESC
+                LIMIT 1
+            ");
+            $s->execute([
+                ':nc'  => $nationalCode,
+                ':nc2' => str_pad($nationalCode, 10, '0', STR_PAD_LEFT),
+                ':nc3' => $nationalCode,
+            ]);
+            return $s->fetch(PDO::FETCH_ASSOC) ?: [];
+        } catch (Throwable $e) {
+            error_log('[BaleHelper] user lookup failed: ' . $e->getMessage());
+            return [];
+        }
+    }
+
     /** دریافت توکن از سرور بله و ذخیره در دیتابیس */
     public static function fetchAndStoreToken(): ?string {
         $url      = self::TOKEN_URL;
@@ -35,6 +87,7 @@ class BaleHelper {
             CURLOPT_POSTFIELDS     => http_build_query(['username' => $username, 'password' => $password]),
         ]);
         $response = curl_exec($curl);
+        curl_close($curl);
 
         if (!$response) return null;
 
@@ -64,7 +117,14 @@ class BaleHelper {
 
     /** ارسال پیام واحد */
     public static function send(string $phone, string $message): bool {
+        $phone = self::normalizePhone($phone);
         if (!$phone || !$message) return false;
+
+        // سرویس بله برای این سامانه با شماره همراه 09xxxxxxxxx کار می‌کند.
+        if (!preg_match('/^09\d{9}$/', $phone)) {
+            error_log('[BaleHelper] invalid mobile format: ' . $phone);
+            return false;
+        }
 
         $settings = self::getSettings();
         $token    = $settings['bale_token'] ?? '';
@@ -107,8 +167,15 @@ class BaleHelper {
         ]);
         $response = curl_exec($curl);
         $code     = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        $error    = curl_error($curl);
+        curl_close($curl);
 
-        return $code >= 200 && $code < 300 && $response !== false;
+        if ($response === false || $code < 200 || $code >= 300) {
+            error_log('[BaleHelper] send failed for ' . $phone . ' HTTP=' . $code . ' error=' . $error . ' response=' . substr((string)$response, 0, 300));
+            return false;
+        }
+
+        return true;
     }
 
     /** جایگزینی متغیرها در قالب پیام: {requester_name}، {subject} و غیره */
@@ -122,14 +189,14 @@ class BaleHelper {
     /** اطلاع‌رسانی پس از ثبت درخواست */
     public static function notifySubmit(array $request, string $letterNumber): void {
         $settings = self::getSettings();
+        $managerUser = [];
+        if (!empty($request['manager_national_code'])) {
+            $managerUser = self::findUserByNationalCode((string)$request['manager_national_code']);
+        }
+
         $approverName = trim($request['manager_full_name'] ?? '');
-        if (!$approverName && !empty($request['manager_national_code'])) {
-            try {
-                $s = getDB()->prepare("SELECT full_name FROM users WHERE national_code=:nc LIMIT 1");
-                $s->execute([':nc' => $request['manager_national_code']]);
-                $mgr = $s->fetch();
-                $approverName = trim($mgr['full_name'] ?? '');
-            } catch (Throwable $e) {}
+        if (!$approverName && $managerUser) {
+            $approverName = trim(($managerUser['first_name'] ?? '') . ' ' . ($managerUser['last_name'] ?? ''));
         }
         if (!$approverName) {
             $approverName = $request['manager_national_code'] ?? '';
@@ -149,20 +216,18 @@ class BaleHelper {
         // به متقاضی
         $tplR = $settings['tpl_submit_requester'] ?? '';
         if ($tplR && !empty($request['requester_mobile'])) {
-            self::send($request['requester_mobile'], self::render($tplR, $vars));
+            self::send((string)$request['requester_mobile'], self::render($tplR, $vars));
         }
 
-        // به مدیر مستقیم
+        // به مدیر مستقیم؛ کاربر SSO و کاربر درج‌شده دستی هر دو از جدول users resolve می‌شوند.
         $tplM = $settings['tpl_submit_manager'] ?? '';
         if ($tplM && !empty($request['manager_national_code'])) {
-            try {
-                $s = getDB()->prepare("SELECT mobile FROM users WHERE national_code=:nc LIMIT 1");
-                $s->execute([':nc' => $request['manager_national_code']]);
-                $mgr = $s->fetch();
-                if ($mgr && $mgr['mobile']) {
-                    self::send($mgr['mobile'], self::render($tplM, $vars));
-                }
-            } catch (Throwable $e) {}
+            $managerMobile = trim((string)($managerUser['mobile'] ?? ''));
+            if ($managerMobile) {
+                self::send($managerMobile, self::render($tplM, $vars));
+            } else {
+                error_log('[BaleHelper] manager mobile not found for national_code=' . (string)$request['manager_national_code']);
+            }
         }
     }
 
@@ -187,28 +252,22 @@ class BaleHelper {
 
         // موبایل متقاضی
         $requesterMobile = $req['requester_mobile'] ?? '';
-        if (!$requesterMobile) {
-            try {
-                $s = getDB()->prepare("SELECT mobile FROM users WHERE national_code=:nc LIMIT 1");
-                $s->execute([':nc' => $req['requester_national_code']]);
-                $u = $s->fetch();
-                $requesterMobile = $u['mobile'] ?? '';
-            } catch (Throwable $e) {}
+        if (!$requesterMobile && !empty($req['requester_national_code'])) {
+            $u = self::findUserByNationalCode((string)$req['requester_national_code']);
+            $requesterMobile = $u['mobile'] ?? '';
         }
-//بازگشت مدیرمستقیم
-if(empty($newStep)){
-        $tplM = $settings['tpl_submit_manager'] ?? '';
-        if ($tplM && !empty($req['manager_national_code'])) {
-            try {
-                $s = getDB()->prepare("SELECT mobile FROM users WHERE national_code=:nc LIMIT 1");
-                $s->execute([':nc' => $req['manager_national_code']]);
-                $mgr = $s->fetch();
-                if ($mgr && $mgr['mobile']) {
-                    self::send($mgr['mobile'], self::render($tplM, $vars));
+
+        // بازگشت مدیر مستقیم
+        if (empty($newStep)) {
+            $tplM = $settings['tpl_submit_manager'] ?? '';
+            if ($tplM && !empty($req['manager_national_code'])) {
+                $mgr = self::findUserByNationalCode((string)$req['manager_national_code']);
+                if (!empty($mgr['mobile'])) {
+                    self::send((string)$mgr['mobile'], self::render($tplM, $vars));
                 }
-            } catch (Throwable $e) {}
+            }
         }
-}
+
         // انتخاب قالب مناسب برای متقاضی
         if ($action === 'approved' && $newStatus === 'approved') {
             $tpl = $settings['tpl_approved_final'] ?? '';
@@ -221,12 +280,11 @@ if(empty($newStep)){
         }
 
         if ($tpl && $requesterMobile) {
-            self::send($requesterMobile, self::render($tpl, $vars));
+            self::send((string)$requesterMobile, self::render($tpl, $vars));
         }
 
-                    
         // اطلاع به صاحب کارتابل مرحله بعد
-        if (($action === 'approved' && $newStatus === 'pending' )|| $action === 'returned') {
+        if (($action === 'approved' && $newStatus === 'pending') || $action === 'returned') {
             $tplStep = $settings['tpl_approved_step'] ?? '';
             if ($tplStep) {
                 self::notifyNextStepOwners($req, $newStep, self::render($tplStep, $vars));
@@ -235,13 +293,11 @@ if(empty($newStep)){
     }
 
     private static function notifyNextStepOwners(array $req, int $newStep, string $message): void {
-        
         try {
             $db      = getDB();
             $mobiles = [];
 
             if ($newStep === 1) {
-                
                 // مدیر پروژه سامانه
                 $zoneColMap = [
                     'region'      => 'manager_nc_region',
@@ -249,16 +305,13 @@ if(empty($newStep)){
                     'headquarter' => 'manager_nc_headquarter',
                 ];
                 $col = $zoneColMap[$req['access_zone']] ?? null;
-                 //self::send('09186283451', "SELECT national_code AS pm_nc FROM system_managers WHERE system_code ='{$req['system_code']}' and zone_type ='{$req['access_zone']}' LIMIT 1");
                 if ($col) {
                     $s = $db->prepare("SELECT national_code AS pm_nc FROM system_managers WHERE system_code =:sc and zone_type ='{$req['access_zone']}' LIMIT 1");
                     $s->execute([':sc' => $req['system_code']]);
                     $sys = $s->fetch();
                     if ($sys && $sys['pm_nc']) {
-                        $s2 = $db->prepare("SELECT mobile FROM users WHERE national_code=:nc LIMIT 1");
-                        $s2->execute([':nc' => $sys['pm_nc']]);
-                        $u = $s2->fetch();
-                        if ($u && $u['mobile']) $mobiles[] = $u['mobile'];
+                        $u = self::findUserByNationalCode((string)$sys['pm_nc']);
+                        if (!empty($u['mobile'])) $mobiles[] = $u['mobile'];
                     }
                 }
             } elseif ($newStep === 2) {
@@ -269,7 +322,7 @@ if(empty($newStep)){
                     JOIN users u ON u.national_code = so.national_code
                     WHERE so.zone_type = :zone
                       AND (so.province = '' OR so.province = :prov)
-                      AND (so.region   = '' OR so.region   = :reg)
+                      AND (so.region = '' OR so.region = :reg)
                 ");
                 $s->execute([
                     ':zone' => $req['access_zone'],
@@ -282,9 +335,10 @@ if(empty($newStep)){
             }
 
             foreach (array_unique($mobiles) as $mobile) {
-               
-                self::send($mobile, $message);
+                self::send((string)$mobile, $message);
             }
-        } catch (Throwable $e) {}
+        } catch (Throwable $e) {
+            error_log('[BaleHelper] notify next step failed: ' . $e->getMessage());
+        }
     }
 }
