@@ -8,6 +8,7 @@ require_once __DIR__ . '/controllers/AccessRequestController.php';
 require_once __DIR__ . '/controllers/AccessRequestApprovalController.php';
 require_once __DIR__ . '/controllers/AdminController.php';
 require_once __DIR__ . '/controllers/AdminAssignmentController.php';
+require_once __DIR__ . '/controllers/AdminAssignmentWriteController.php';
 require_once __DIR__ . '/controllers/NotificationController.php';
 
 setCorsHeaders();
@@ -17,10 +18,11 @@ $uri = preg_replace('#^/apiherasat#', '', $uri);
 $uri = rtrim($uri, '/');
 
 try {
-    $user            = new UserController();
-    $system          = new SystemController();
-    $admin           = new AdminController();
-    $adminAssignment = new AdminAssignmentController();
+    $user                 = new UserController();
+    $system               = new SystemController();
+    $admin                = new AdminController();
+    $adminAssignment      = new AdminAssignmentController();
+    $adminAssignmentWrite = new AdminAssignmentWriteController();
 
     // Dynamic admin routes with :id
     if (preg_match('#^/Admin/UpdateRole/(\d+)$#', $uri, $m)) {
@@ -52,38 +54,38 @@ try {
         case '/System/AdminToggle':       $system->adminToggle();       break;
 
         // ===== مدیریت ادمین =====
-        case '/Admin/GetRequestFilterOptions':       $admin->getRequestFilterOptions();       break;
-        case '/Admin/GetAllUsers':                   $adminAssignment->getAllUsers();          break;
-        case '/Admin/GetAllRequests':                $admin->getAllRequests();                 break;
-        case '/Admin/GetAllRoles':                   $admin->getAllRoles();                    break;
-        case '/Admin/CreateRole':                    $admin->createRole();                     break;
-        case '/Admin/UpdateUserRoles':               $admin->updateUserRoles();                break;
-        case '/Admin/ToggleRole':                    $admin->toggleRole();                     break;
-        case '/Admin/GetRequestDetail':              $admin->getRequestDetail();               break;
-        case '/Admin/SetProjectManager':             $adminAssignment->setProjectManager();    break;
-        case '/Admin/RemoveProjectManager':          $adminAssignment->removeProjectManager(); break;
-        case '/Admin/SetSecurityOfficer':            $adminAssignment->setSecurityOfficer();   break;
-        case '/Admin/RemoveSecurityOfficer':         $adminAssignment->removeSecurityOfficer();break;
-        case '/Admin/GetProvinces':                  $admin->getProvinces();                   break;
-        case '/Admin/GetRegions':                    $admin->getRegions();                     break;
-        case '/Admin/GetMyAdminInfo':                $admin->getMyAdminInfo();                 break;
-        case '/Admin/GetAdminAssignments':           $admin->getAdminAssignments();            break;
-        case '/Admin/SetAdminAssignment':            $admin->setAdminAssignment();             break;
-        case '/Admin/RemoveAdminAssignment':         $admin->removeAdminAssignment();          break;
-        case '/Admin/SetUserZone':                   $admin->setUserZone();                    break;
+        case '/Admin/GetRequestFilterOptions':       $admin->getRequestFilterOptions();              break;
+        case '/Admin/GetAllUsers':                   $adminAssignment->getAllUsers();                 break;
+        case '/Admin/GetAllRequests':                $admin->getAllRequests();                        break;
+        case '/Admin/GetAllRoles':                   $admin->getAllRoles();                           break;
+        case '/Admin/CreateRole':                    $admin->createRole();                            break;
+        case '/Admin/UpdateUserRoles':               $admin->updateUserRoles();                       break;
+        case '/Admin/ToggleRole':                    $admin->toggleRole();                            break;
+        case '/Admin/GetRequestDetail':              $admin->getRequestDetail();                      break;
+        case '/Admin/SetProjectManager':             $adminAssignmentWrite->setProjectManager();     break;
+        case '/Admin/RemoveProjectManager':          $adminAssignment->removeProjectManager();        break;
+        case '/Admin/SetSecurityOfficer':            $adminAssignmentWrite->setSecurityOfficer();    break;
+        case '/Admin/RemoveSecurityOfficer':         $adminAssignment->removeSecurityOfficer();       break;
+        case '/Admin/GetProvinces':                  $admin->getProvinces();                          break;
+        case '/Admin/GetRegions':                    $admin->getRegions();                            break;
+        case '/Admin/GetMyAdminInfo':                $admin->getMyAdminInfo();                        break;
+        case '/Admin/GetAdminAssignments':           $admin->getAdminAssignments();                   break;
+        case '/Admin/SetAdminAssignment':            $admin->setAdminAssignment();                    break;
+        case '/Admin/RemoveAdminAssignment':         $admin->removeAdminAssignment();                 break;
+        case '/Admin/SetUserZone':                   $admin->setUserZone();                           break;
 
         // ===== مسئولین حراست =====
         case '/Security/GetOfficer': (new SecurityController())->getOfficer(); break;
         case '/Security/SetOfficer': (new SecurityController())->setOfficer(); break;
 
         // ===== درخواست‌های دسترسی =====
-        case '/AccessRequest/Submit':   (new AccessRequestController())->submit();   break;
-        case '/AccessRequest/GetList':  (new AccessRequestController())->getList();  break;
-        case '/AccessRequest/GetInbox': (new AccessRequestController())->getInbox(); break;
-        case '/AccessRequest/GetById':  (new AccessRequestApprovalController())->getById();  break;
-        case '/AccessRequest/DoAction':  (new AccessRequestApprovalController())->doAction();break;
-        case '/AccessRequest/Cancel':    (new AccessRequestController())->cancel();  break;
-        case '/AccessRequest/GetArchive':(new AccessRequestController())->getArchive();break;
+        case '/AccessRequest/Submit':    (new AccessRequestController())->submit();               break;
+        case '/AccessRequest/GetList':   (new AccessRequestController())->getList();              break;
+        case '/AccessRequest/GetInbox':  (new AccessRequestController())->getInbox();             break;
+        case '/AccessRequest/GetById':   (new AccessRequestApprovalController())->getById();      break;
+        case '/AccessRequest/DoAction':  (new AccessRequestApprovalController())->doAction();     break;
+        case '/AccessRequest/Cancel':    (new AccessRequestController())->cancel();               break;
+        case '/AccessRequest/GetArchive':(new AccessRequestController())->getArchive();           break;
 
         // ===== تنظیمات اطلاع‌رسانی بله =====
         case '/Notification/GetSettings': (new NotificationController())->getSettings(); break;
