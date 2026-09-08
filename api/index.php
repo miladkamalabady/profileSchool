@@ -5,6 +5,7 @@ require_once __DIR__ . '/controllers/UserController.php';
 require_once __DIR__ . '/controllers/SystemController.php';
 require_once __DIR__ . '/controllers/SecurityController.php';
 require_once __DIR__ . '/controllers/AccessRequestController.php';
+require_once __DIR__ . '/controllers/AccessRequestSubmitController.php';
 require_once __DIR__ . '/controllers/AccessRequestApprovalController.php';
 require_once __DIR__ . '/controllers/AdminController.php';
 require_once __DIR__ . '/controllers/AdminAssignmentController.php';
@@ -79,7 +80,7 @@ try {
         case '/Security/SetOfficer': (new SecurityController())->setOfficer(); break;
 
         // ===== درخواست‌های دسترسی =====
-        case '/AccessRequest/Submit':    (new AccessRequestController())->submit();               break;
+        case '/AccessRequest/Submit':    (new AccessRequestSubmitController())->submit();         break;
         case '/AccessRequest/GetList':   (new AccessRequestController())->getList();              break;
         case '/AccessRequest/GetInbox':  (new AccessRequestController())->getInbox();             break;
         case '/AccessRequest/GetById':   (new AccessRequestApprovalController())->getById();      break;
