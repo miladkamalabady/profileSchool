@@ -1,0 +1,20 @@
+/* Access request review stepper is rendered inside an RTL container.
+ * Each connector belongs to the step on its left and must extend toward the
+ * previous step on its right. The component's scoped rule used right: 50%,
+ * which sent the connector in the opposite direction and left one segment
+ * missing while drawing an extra segment outside the first visible step.
+ */
+.hs-step-connector {
+  right: auto !important;
+  left: 50% !important;
+}
+
+/* A connector represents the path already reached. Keep the segment leading
+ * to the active/rejected step filled as well as segments between completed
+ * steps. Future segments retain the component's default border color.
+ */
+.hs-step.done .hs-step-connector,
+.hs-step.active .hs-step-connector,
+.hs-step.rejected .hs-step-connector {
+  background: #10b981 !important;
+}
