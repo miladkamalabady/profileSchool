@@ -5,6 +5,7 @@ require_once __DIR__ . '/controllers/UserController.php';
 require_once __DIR__ . '/controllers/SystemController.php';
 require_once __DIR__ . '/controllers/SecurityController.php';
 require_once __DIR__ . '/controllers/AccessRequestController.php';
+require_once __DIR__ . '/controllers/AccessRequestApprovalController.php';
 require_once __DIR__ . '/controllers/AdminController.php';
 require_once __DIR__ . '/controllers/AdminAssignmentController.php';
 require_once __DIR__ . '/controllers/NotificationController.php';
@@ -79,8 +80,8 @@ try {
         case '/AccessRequest/Submit':   (new AccessRequestController())->submit();   break;
         case '/AccessRequest/GetList':  (new AccessRequestController())->getList();  break;
         case '/AccessRequest/GetInbox': (new AccessRequestController())->getInbox(); break;
-        case '/AccessRequest/GetById':  (new AccessRequestController())->getById();  break;
-        case '/AccessRequest/DoAction':  (new AccessRequestController())->doAction();break;
+        case '/AccessRequest/GetById':  (new AccessRequestApprovalController())->getById();  break;
+        case '/AccessRequest/DoAction':  (new AccessRequestApprovalController())->doAction();break;
         case '/AccessRequest/Cancel':    (new AccessRequestController())->cancel();  break;
         case '/AccessRequest/GetArchive':(new AccessRequestController())->getArchive();break;
 
