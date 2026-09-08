@@ -1,6 +1,7 @@
 import Vue from 'vue'
 import App from './App'
 import axios from 'axios'
+import './assets/css/access-request-stepper-fix.css'
 
 // ── Axios interceptors ──────────────────────────────────────────────
 axios.interceptors.request.use(config => {
