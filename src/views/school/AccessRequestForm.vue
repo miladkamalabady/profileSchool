@@ -267,9 +267,23 @@
 
     <template v-else-if="managerNotFound">
 
-      <span class="manager-not-found-txt">
-        مدیر شناسایی نشد
-      </span>
+      <div class="manager-not-found-state">
+        <span class="manager-not-found-txt">
+          مدیر شناسایی نشد
+        </span>
+
+        <button
+          type="button"
+          class="manager-retry-btn"
+          @click="loadManager"
+          :disabled="loadingManager"
+          aria-label="دریافت مجدد مدیران بالادستی"
+          title="دریافت مجدد مدیران بالادستی"
+        >
+          <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+          <span>دریافت مجدد</span>
+        </button>
+      </div>
 
     </template>
 
@@ -1164,10 +1178,43 @@ async confirmManagerNc() {
 }
 
 /* مدیر پیدا نشد */
+.manager-not-found-state {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 .manager-not-found-txt {
   color: #dc3545;
   font-size: 13px;
   font-weight: 500;
+}
+
+.manager-retry-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border: 1px solid #0d6efd;
+  border-radius: 6px;
+  background: #fff;
+  color: #0d6efd;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+
+.manager-retry-btn:hover:not(:disabled) {
+  background: #0d6efd;
+  color: #fff;
+}
+
+.manager-retry-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 /* =========================
