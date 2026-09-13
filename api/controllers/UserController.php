@@ -2,10 +2,17 @@
 
 require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../helpers.php';
-const $SSO_BASIC_AUTH_USER=111;
-const $SSO_BASIC_AUTH_PASS=222;
-const $EMPLOYEE_MANAGER_API_KEY="C5EDD2DF-0046-4957-BD27-2FDA7C1FFE54";
-const $UNIT_DES_API_TOKEN="994a3744-30be-4d3f-b964-8f115a1abd80";
+
+$envPath = __DIR__ . '/../.env';
+if (file_exists($envPath)) {
+    foreach (file($envPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+        $line = trim($line);
+        if ($line === '' || $line[0] === '#') continue;
+        [$key, $value] = array_pad(explode('=', $line, 2), 2, '');
+        putenv(trim($key) . '=' . trim($value));
+    }
+}
+
 class UserController {
 
     /**
@@ -47,8 +54,8 @@ class UserController {
         if (!preg_match('/^[A-Za-z0-9\-_.]{1,256}$/', $code))
             errorResponse('کد SSO نامعتبر است');
 
-        $ssoUser = $SSO_BASIC_AUTH_USER;
-        $ssoPass = $SSO_BASIC_AUTH_PASS;
+        $ssoUser = getenv('SSO_BASIC_AUTH_USER');
+        $ssoPass = getenv('SSO_BASIC_AUTH_PASS');
         if ($ssoUser === false || $ssoPass === false)
             errorResponse('پیکربندی سرویس SSO ناقص است', 500);
         $ssoAuthHeader = 'Authorization: Basic ' . base64_encode($ssoUser . ':' . $ssoPass);
@@ -179,7 +186,7 @@ class UserController {
 
         $unitDes = '';
         if (!empty($user['personnel_code'])) {
-            $unitDes = self::fetchUnitDes((string)$user['personnel_code']);
+            $unitDes = self::fetchUnitDes((string)$user['id'],(string)$user['personnel_code']);
         }
 
         jsonResponse([
@@ -203,35 +210,123 @@ class UserController {
         ]);
     }
 
-    private static function fetchUnitDes(string $personnelCode): string {
-        try {
-            $unitDesToken = $UNIT_DES_API_TOKEN;
-            if (!$unitDesToken) return '';
+    private static function fetchUnitDes(int $userId, string $personnelCode): string
+{
+    $cachedLocation = '';
 
-            $ch = curl_init('http://192.168.0.113:5100/api/hokm/SignificationList');
-            curl_setopt_array($ch, [
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_POST           => true,
-                CURLOPT_POSTFIELDS     => json_encode(['empId' => $personnelCode]),
-                CURLOPT_HTTPHEADER     => [
-                    'token: ' . $unitDesToken,
-                    'Content-Type: application/json',
-                ],
-                CURLOPT_TIMEOUT        => 5,
-                CURLOPT_CONNECTTIMEOUT => 3,
-            ]);
-            $res  = curl_exec($ch);
-            $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_close($ch);
+    try {
+        $db = getDB();
 
-            if ($code !== 200 || !$res) return '';
-            $data = json_decode($res, true);
-            if (!is_array($data) || empty($data[0]['UnitDes'])) return '';
-            return (string)$data[0]['UnitDes'];
-        } catch (Throwable $e) {
-            return '';
+        $stmt = $db->prepare("
+            SELECT
+                location,
+                updated_at,
+                CASE
+                    WHEN updated_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)
+                    THEN 1
+                    ELSE 0
+                END AS is_fresh
+            FROM users
+            WHERE id = :id
+            LIMIT 1
+        ");
+
+        $stmt->execute([
+            ':id' => $userId
+        ]);
+
+        $user = $stmt->fetch();
+
+        if ($user) {
+            $cachedLocation = trim((string)($user['location'] ?? ''));
+
+            // location داریم و هنوز یک هفته نگذشته
+            if (
+                $cachedLocation !== '' &&
+                (int)($user['is_fresh'] ?? 0) === 1
+            ) {
+                return $cachedLocation;
+            }
         }
+
+        /*
+         * اگر location نداریم یا بیشتر از یک هفته گذشته،
+         * از API دریافت می‌کنیم.
+         */
+        $unitDesToken = getenv('UNIT_DES_API_TOKEN');
+
+        // اگر API قابل استفاده نبود، مقدار قبلی را برگردان
+        if (!$unitDesToken) {
+            return $cachedLocation;
+        }
+
+        $ch = curl_init(
+            'http://192.168.4.113:5100/api/hokm/SignificationList'
+        );
+
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST           => true,
+            CURLOPT_POSTFIELDS     => json_encode([
+                'empId' => $personnelCode
+            ]),
+            CURLOPT_HTTPHEADER     => [
+                'token: ' . $unitDesToken,
+                'Content-Type: application/json',
+            ],
+            CURLOPT_TIMEOUT        => 5,
+            CURLOPT_CONNECTTIMEOUT => 3,
+        ]);
+
+        $res  = curl_exec($ch);
+        $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+
+        curl_close($ch);
+
+        // اگر API خطا داد، location قبلی را از DB برگردان
+        if ($code !== 200 || !$res) {
+            return $cachedLocation;
+        }
+
+        $data = json_decode($res, true);
+
+        if (
+            !is_array($data) ||
+            empty($data[0]['UnitDes'])
+        ) {
+            return $cachedLocation;
+        }
+
+        $location = trim((string)$data[0]['UnitDes']);
+
+        if ($location === '') {
+            return $cachedLocation;
+        }
+
+        /*
+         * API موفق بوده؛ location را ذخیره می‌کنیم
+         * و زمان کش را هم تازه می‌کنیم.
+         */
+        $updateStmt = $db->prepare("
+            UPDATE users
+            SET
+                location = :location,
+                updated_at = NOW()
+            WHERE id = :id
+        ");
+
+        $updateStmt->execute([
+            ':location' => $location,
+            ':id'       => $userId,
+        ]);
+
+        return $location;
+
+    } catch (Throwable $e) {
+        // در صورت خطای DB/API، در صورت وجود مقدار قبلی را نگه می‌داریم
+        return $cachedLocation;
     }
+}
 
     /**
      * GET /User/GetByNationalCode?national_code=xxx
@@ -336,11 +431,11 @@ class UserController {
 private static function fetchEmployeeManager(string $employeeId): ?array
 {
     try {
-        $url = 'http://192.168.0.95:8015/api/Employee/GetEmployeeManager?EmployeeId='
+        $url = 'http://192.168.4.95:8015/api/Employee/GetEmployeeManager?EmployeeId='
              . urlencode($employeeId);
 
-        $apiKey = $EMPLOYEE_MANAGER_API_KEY;
-        errorResponse($apiKey);
+        $apiKey = getenv('EMPLOYEE_MANAGER_API_KEY');
+        // errorResponse($apiKey);
         if (!$apiKey) return null;
 
         $ch = curl_init($url);

@@ -165,7 +165,8 @@ class AdminController {
                    u.first_name, u.last_name, u.position, u.personnel_code,
                    u.province_code, u.region_code, mobile, u.is_admin, u.last_login,
                    COALESCE(zp.name, u.province_code) AS province_name,
-                   COALESCE(zr.name, u.region_code)   AS region_name
+                   COALESCE(zr.name, u.region_code)   AS region_name,
+                   location
             FROM users u
             LEFT JOIN zones zp ON zp.code = u.province_code
             LEFT JOIN zones zr ON zr.code = u.region_code

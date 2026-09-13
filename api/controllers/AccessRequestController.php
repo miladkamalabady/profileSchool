@@ -36,7 +36,7 @@ class AccessRequestController {
             ?: trim($b['requester_service_location'] ?? '')
             ?: trim($b['service_location'] ?? '');
         if (!$requesterUnitDes && $requesterPersonnelCode) {
-            $requesterUnitDes = self::fetchUnitDes((string)$requesterPersonnelCode);
+            $requesterUnitDes = self::fetchUnitDes((string)$user['id'],(string)$requesterPersonnelCode);
         }
 
         $db = getDB();
@@ -118,32 +118,123 @@ class AccessRequestController {
         ]);
     }
 
-    private static function fetchUnitDes(string $personnelCode): string {
-        try {
-            $ch = curl_init('http://192.168.0.113:5100/api/hokm/SignificationList');
-            curl_setopt_array($ch, [
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_POST           => true,
-                CURLOPT_POSTFIELDS     => json_encode(['empId' => $personnelCode]),
-                CURLOPT_HTTPHEADER     => [
-                    'token: 123',
-                    'Content-Type: application/json',
-                ],
-                CURLOPT_TIMEOUT        => 5,
-                CURLOPT_CONNECTTIMEOUT => 3,
-            ]);
-            $res  = curl_exec($ch);
-            $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_close($ch);
+    private static function fetchUnitDes(int $userId, string $personnelCode): string
+{
+    $cachedLocation = '';
 
-            if ($code !== 200 || !$res) return '';
-            $data = json_decode($res, true);
-            if (!is_array($data) || empty($data[0]['UnitDes'])) return '';
-            return (string)$data[0]['UnitDes'];
-        } catch (Throwable $e) {
-            return '';
+    try {
+        $db = getDB();
+
+        $stmt = $db->prepare("
+            SELECT
+                location,
+                updated_at,
+                CASE
+                    WHEN updated_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)
+                    THEN 1
+                    ELSE 0
+                END AS is_fresh
+            FROM users
+            WHERE id = :id
+            LIMIT 1
+        ");
+
+        $stmt->execute([
+            ':id' => $userId
+        ]);
+
+        $user = $stmt->fetch();
+
+        if ($user) {
+            $cachedLocation = trim((string)($user['location'] ?? ''));
+
+            // location داریم و هنوز یک هفته نگذشته
+            if (
+                $cachedLocation !== '' &&
+                (int)($user['is_fresh'] ?? 0) === 1
+            ) {
+                return $cachedLocation;
+            }
         }
+
+        /*
+         * اگر location نداریم یا بیشتر از یک هفته گذشته،
+         * از API دریافت می‌کنیم.
+         */
+        $unitDesToken = getenv('UNIT_DES_API_TOKEN');
+
+        // اگر API قابل استفاده نبود، مقدار قبلی را برگردان
+        if (!$unitDesToken) {
+            return $cachedLocation;
+        }
+
+        $ch = curl_init(
+            'http://192.168.4.113:5100/api/hokm/SignificationList'
+        );
+
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST           => true,
+            CURLOPT_POSTFIELDS     => json_encode([
+                'empId' => $personnelCode
+            ]),
+            CURLOPT_HTTPHEADER     => [
+                'token: ' . $unitDesToken,
+                'Content-Type: application/json',
+            ],
+            CURLOPT_TIMEOUT        => 5,
+            CURLOPT_CONNECTTIMEOUT => 3,
+        ]);
+
+        $res  = curl_exec($ch);
+        $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+
+        curl_close($ch);
+
+        // اگر API خطا داد، location قبلی را از DB برگردان
+        if ($code !== 200 || !$res) {
+            return $cachedLocation;
+        }
+
+        $data = json_decode($res, true);
+
+        if (
+            !is_array($data) ||
+            empty($data[0]['UnitDes'])
+        ) {
+            return $cachedLocation;
+        }
+
+        $location = trim((string)$data[0]['UnitDes']);
+
+        if ($location === '') {
+            return $cachedLocation;
+        }
+
+        /*
+         * API موفق بوده؛ location را ذخیره می‌کنیم
+         * و زمان کش را هم تازه می‌کنیم.
+         */
+        $updateStmt = $db->prepare("
+            UPDATE users
+            SET
+                location = :location,
+                updated_at = NOW()
+            WHERE id = :id
+        ");
+
+        $updateStmt->execute([
+            ':location' => $location,
+            ':id'       => $userId,
+        ]);
+
+        return $location;
+
+    } catch (Throwable $e) {
+        // در صورت خطای DB/API، در صورت وجود مقدار قبلی را نگه می‌داریم
+        return $cachedLocation;
     }
+}
 
     private static function userNameByNationalCode(PDO $db, string $nationalCode): string {
         if (!$nationalCode) return '';

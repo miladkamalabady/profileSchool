@@ -644,4 +644,14 @@ export default {
 .hs-shell.dark /deep/ .mw-label    { color: #94a3b8; }
 .hs-shell.dark /deep/ .mw-cancelled { background: #374151; color: #9ca3af; }
 .hs-shell.dark /deep/ .mw-returned  { background: rgba(251,191,36,0.15); color: #fbbf24; }
+.hs-step-connector {
+  right: auto !important;
+  left: 50% !important;
+}
+
+.hs-step.done .hs-step-connector,
+.hs-step.active .hs-step-connector,
+.hs-step.rejected .hs-step-connector {
+  background: #10b981 !important;
+}
 </style>

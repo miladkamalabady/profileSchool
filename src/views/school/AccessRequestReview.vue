@@ -1050,8 +1050,18 @@ export default {
   color: #fbbf24;
 }
 
-/* ===== توضیحات اجباری ===== */
+
 .hs-required-note { font-size: 11px; color: #ef4444; font-weight: normal; margin-right: 6px; }
 .hs-comment-required { border-color: #ef4444 !important; background: #fff5f5 !important; }
 .hs-comment-error { font-size: 12px; color: #ef4444; margin-top: 4px; display: block; }
+.hs-step-connector {
+  right: auto !important;
+  left: 50% !important;
+}
+
+.hs-step.done .hs-step-connector,
+.hs-step.active .hs-step-connector,
+.hs-step.rejected .hs-step-connector {
+  background: #10b981 !important;
+}
 </style>

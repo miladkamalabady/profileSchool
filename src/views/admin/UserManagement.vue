@@ -256,6 +256,17 @@
 
       <input v-model="search" class="um-input" placeholder="جستجو (نام، کد ملی)..." />
 
+      <select v-model="roleFilter" class="um-select um-role-filter" aria-label="فیلتر نقش کاربران">
+        <option value="">همه نقش‌ها</option>
+        <option value="superadmin">سوپر ادمین</option>
+        <option value="admin_headquarter">ادمین ستاد</option>
+        <option value="admin_province">ادمین استان</option>
+        <option value="admin_region">ادمین منطقه</option>
+        <option value="project_manager">مدیر پروژه</option>
+        <option value="security">مسئول حراست</option>
+        <option value="user">کاربر عادی</option>
+      </select>
+
       <button class="um-btn um-btn-primary" @click="load">🔄 به‌روزرسانی</button>
 
     </div>
@@ -714,6 +725,7 @@ export default {
     return {
 
       search: '',
+      roleFilter: '',
       page: 1,
       perPage: 10,
 
@@ -809,15 +821,23 @@ export default {
 
     filtered() {
 
-      if (!this.search) return this.list
+      const q = this.search.trim().toLowerCase()
 
-      const q = this.search.toLowerCase()
+      return this.list.filter(u => {
 
-      return this.list.filter(u =>
+        const matchesSearch = !q ||
 
-        (u.full_name || '').toLowerCase().includes(q) || (u.national_code || '').includes(q)
+          (u.full_name || '').toLowerCase().includes(q) ||
 
-      )
+          (u.national_code || '').includes(q)
+
+        const matchesRole = !this.roleFilter ||
+
+          (u.roles || []).some(r => r.type === this.roleFilter)
+
+        return matchesSearch && matchesRole
+
+      })
 
     },
 
@@ -968,6 +988,10 @@ export default {
 
   watch: {
     search() {
+      this.page = 1
+    },
+
+    roleFilter() {
       this.page = 1
     },
 
@@ -1256,13 +1280,15 @@ export default {
 
         const loc  = [prov?.name, reg?.name].filter(Boolean).join(' / ')
 
+        const systemTitle = sys?.name || this.newPM.system_code
+
         const roles = this.editUser.roles.filter(r => r.type !== 'user')
 
         roles.push({
 
           type:         'project_manager',
 
-          label:        'مدیر پروژه ' + ZONE_LABEL[this.newPM.zone_type] + (loc ? ` (${loc})` : ''),
+          label:        'مدیر پروژه ' + systemTitle + ' - ' + ZONE_LABEL[this.newPM.zone_type] + (loc ? ` (${loc})` : ''),
 
           zone:         this.newPM.zone_type,
 
@@ -1270,7 +1296,7 @@ export default {
 
           region_code:  this.newPM.region_code,
 
-          system:       sys?.name || this.newPM.system_code,
+          system:       systemTitle,
 
           system_code:  this.newPM.system_code,
 
@@ -1293,6 +1319,8 @@ export default {
       try {
 
         await this.$store.dispatch('admin/removeProjectManager', {
+
+          national_code: this.editUser.national_code,
 
           system_code:   role.system_code,
 
@@ -1591,6 +1619,8 @@ export default {
 .um-filters { display:flex; gap:10px; flex-wrap:wrap; }
 
 .um-input   { flex:1; min-width:200px; padding:8px 12px; border:1px solid #d1d5db; border-radius:8px; font-size:14px; }
+
+.um-role-filter { min-width:180px; }
 
 .um-card { background:#fff; border-radius:12px; box-shadow:0 1px 4px rgba(0,0,0,.06); overflow:hidden; }
 

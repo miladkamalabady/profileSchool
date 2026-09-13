@@ -1,5 +1,65 @@
 <?php
 
+/*
+ * تنظیمات JWT
+ * ترجیحاً این سه ثابت را در config.php تعریف کنید تا اینجا override نشوند.
+ * JWT_SECRET حتماً باید یک مقدار طولانی و تصادفی و مخفی باشد (نه مقدار پیش‌فرض زیر).
+ */
+if (!defined('JWT_SECRET'))  define('JWT_SECRET', getenv('JWT_SECRET') ?: 'CHANGE_ME_TO_A_LONG_RANDOM_SECRET');
+if (!defined('JWT_ISSUER'))  define('JWT_ISSUER', 'herasat-app');
+if (!defined('JWT_EXPIRE'))  define('JWT_EXPIRE', 60 * 60 * 8); // 8 ساعت، به ثانیه
+
+function base64UrlEncode($data) {
+    return rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
+}
+
+function base64UrlDecode($data) {
+    $pad = strlen($data) % 4;
+    if ($pad) $data .= str_repeat('=', 4 - $pad);
+    return base64_decode(strtr($data, '-_', '+/'));
+}
+
+function generateJWT(array $payload): string {
+    $header = ['alg' => 'HS256', 'typ' => 'JWT'];
+
+    $payload['iss'] = JWT_ISSUER;
+    $payload['iat'] = time();
+    $payload['exp'] = time() + JWT_EXPIRE;
+
+    $base64Header  = base64UrlEncode(json_encode($header));
+    $base64Payload = base64UrlEncode(json_encode($payload));
+
+    $signature = hash_hmac('sha256', $base64Header . '.' . $base64Payload, JWT_SECRET, true);
+    $base64Signature = base64UrlEncode($signature);
+
+    return $base64Header . '.' . $base64Payload . '.' . $base64Signature;
+}
+
+/**
+ * امضا و انقضای توکن را بررسی می‌کند.
+ * در صورت معتبر بودن، payload را برمی‌گرداند؛ در غیر این صورت null.
+ */
+function verifyJWT(string $token): ?array {
+    $parts = explode('.', $token);
+    if (count($parts) !== 3) return null;
+
+    [$base64Header, $base64Payload, $base64Signature] = $parts;
+
+    $expectedSignature       = hash_hmac('sha256', $base64Header . '.' . $base64Payload, JWT_SECRET, true);
+    $expectedBase64Signature = base64UrlEncode($expectedSignature);
+
+    // مقایسه امن در برابر timing attack
+    if (!hash_equals($expectedBase64Signature, $base64Signature)) return null;
+
+    $payload = json_decode(base64UrlDecode($base64Payload), true);
+    if (!is_array($payload)) return null;
+
+    // === این چک همان چیزی است که قبلاً اصلاً انجام نمی‌شد ===
+    if (!isset($payload['exp']) || time() >= (int)$payload['exp']) return null;
+
+    return $payload;
+}
+
 function setCorsHeaders() {
     header('Access-Control-Allow-Origin: *');
     header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
@@ -53,11 +113,20 @@ function requireAuth(): array {
     $token = getBearerToken();
     if (!$token) errorResponse('توکن ارسال نشده', 401);
 
-    $stmt = getDB()->prepare("SELECT * FROM users WHERE token = :token LIMIT 1");
-    $stmt->execute([':token' => $token]);
+    // ۱. بررسی امضا و انقضای JWT (قبلاً اصلاً چک نمی‌شد و توکن هیچوقت expire نمی‌شد)
+    $payload = verifyJWT($token);
+    if (!$payload || empty($payload['national_code'])) errorResponse('توکن نامعتبر یا منقضی شده است', 401);
+
+    // ۲. تطبیق با آخرین توکن ذخیره‌شده در دیتابیس
+    //    این چک باعث می‌شود logout() و ورود مجدد (که توکن را عوض می‌کند) همچنان توکن‌های قبلی را باطل کنند
+    $stmt = getDB()->prepare("SELECT * FROM users WHERE national_code = :nc LIMIT 1");
+    $stmt->execute([':nc' => $payload['national_code']]);
     $user = $stmt->fetch();
 
-    if (!$user) errorResponse('توکن نامعتبر است', 401);
+    if (!$user || empty($user['token']) || !hash_equals((string)$user['token'], $token)) {
+        errorResponse('توکن نامعتبر است', 401);
+    }
+
     return $user;
 }
 
