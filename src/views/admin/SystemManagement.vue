@@ -3,6 +3,10 @@
     <!-- ── نوار ابزار ── -->
     <div class="sm-toolbar">
       <input v-model="search" class="sm-input" placeholder="جستجو (نام سامانه)..." />
+      <select v-model="systemFilter" class="sm-input sm-filter-input" aria-label="فیلتر سامانه">
+        <option value="">همه سامانه‌ها</option>
+        <option v-for="sys in list" :key="sys.code" :value="sys.code">{{ sys.name }}</option>
+      </select>
       <button v-if="isSuperAdmin" class="sm-btn sm-btn-primary" @click="openAdd">+ افزودن سامانه</button>
       <button class="sm-btn" @click="load">🔄 به‌روزرسانی</button>
     </div>
@@ -21,6 +25,7 @@
               <th>کد</th>
               <th>درگاه</th>
               <th>درخواست‌ها</th>
+              <th>مدیر پروژه</th>
               <th>وضعیت</th>
               <th>عملیات</th>
             </tr>
@@ -34,6 +39,14 @@
               <td>
                 <span v-if="sys.request_count > 0" class="sm-badge sm-badge-warn">{{ sys.request_count }}</span>
                 <span v-else class="sm-badge sm-badge-active">۰</span>
+              </td>
+              <td class="sm-project-manager">
+                <div v-if="projectManagers(sys.code).length" class="sm-manager-list">
+                  <span v-for="manager in projectManagers(sys.code)" :key="manager.user.national_code + manager.role.zone" class="sm-manager-chip">
+                    {{ manager.user.full_name || manager.user.national_code }}
+                  </span>
+                </div>
+                <span v-else class="sm-muted">تعیین نشده</span>
               </td>
               <td><span :class="['sm-badge', sys.is_active != 0 ? 'sm-badge-active' : 'sm-badge-inactive']">{{ sys.is_active != 0 ? 'فعال' : 'غیرفعال' }}</span></td>
               <td class="sm-actions">
@@ -51,6 +64,12 @@
                   :disabled="sys.request_count > 0"
                   :title="sys.request_count > 0 ? 'این سامانه درخواست دارد و قابل حذف نیست' : 'حذف'"
                 >🗑</button>
+                <button
+                  v-if="canManagePM"
+                  class="sm-btn sm-btn-sm sm-btn-manager"
+                  @click="openManager(sys)"
+                  title="تعیین مدیر پروژه"
+                >👤 مدیر پروژه</button>
               </td>
             </tr>
           </tbody>
@@ -86,6 +105,84 @@
       </div>
     </div>
 
+    <!-- ── مودال تعیین مدیر پروژه ── -->
+    <div v-if="managerTarget" class="sm-overlay" @click.self="closeManager">
+      <div class="sm-modal sm-manager-modal">
+        <div class="sm-modal-title">تعیین مدیر پروژه</div>
+        <p class="sm-confirm-msg">سامانه: <strong>{{ managerTarget.name }}</strong></p>
+
+        <div class="sm-manager-assignments">
+          <div class="sm-section-title">مدیران فعلی</div>
+          <div v-if="projectManagers(managerTarget.code).length">
+            <div
+              v-for="assignment in projectManagers(managerTarget.code)"
+              :key="assignment.user.national_code + assignment.role.zone + assignment.role.province_code + assignment.role.region_code"
+              class="sm-manager-assignment"
+            >
+              <div>
+                <strong>{{ assignment.user.full_name || assignment.user.national_code }}</strong>
+                <span class="sm-assignment-meta">
+                  {{ zoneLabel(assignment.role.zone || assignment.role.zone_type) }}
+                  <template v-if="assignment.role.province_code"> - {{ assignment.role.province_code }}</template>
+                  <template v-if="assignment.role.region_code"> / {{ assignment.role.region_code }}</template>
+                </span>
+              </div>
+              <button
+                class="sm-btn sm-btn-danger sm-btn-sm"
+                @click="removeManager(assignment)"
+                :disabled="savingManager"
+              >حذف</button>
+            </div>
+          </div>
+          <div v-else class="sm-muted">برای این سامانه مدیری تعیین نشده است.</div>
+        </div>
+
+        <div class="sm-form">
+          <div class="sm-field">
+            <label>مدیر پروژه *</label>
+            <select v-model="managerForm.national_code" class="sm-input">
+              <option value="">انتخاب کاربر...</option>
+              <option v-for="user in managerCandidates" :key="user.national_code" :value="user.national_code">
+                {{ user.full_name || user.national_code }}
+              </option>
+            </select>
+          </div>
+          <div class="sm-field">
+            <label>حوزه فعالیت *</label>
+            <select v-model="managerForm.zone_type" class="sm-input" @change="onManagerZoneChange">
+              <option v-for="zone in zoneOptions" :key="zone.value" :value="zone.value">{{ zone.label }}</option>
+            </select>
+          </div>
+          <div v-if="managerForm.zone_type !== 'headquarter'" class="sm-field">
+            <label>استان *</label>
+            <select v-model="managerForm.province_code" class="sm-input" @change="loadManagerRegions">
+              <option value="">انتخاب استان...</option>
+              <option v-for="province in provinces" :key="province.code" :value="province.code">
+                {{ province.name }}
+              </option>
+            </select>
+          </div>
+          <div v-if="managerForm.zone_type === 'region'" class="sm-field">
+            <label>منطقه *</label>
+            <select v-model="managerForm.region_code" class="sm-input" :disabled="managerRegionsLoading || !managerForm.province_code">
+              <option value="">{{ managerRegionsLoading ? 'در حال بارگذاری...' : 'انتخاب منطقه...' }}</option>
+              <option v-for="region in managerRegions" :key="region.code" :value="region.code">
+                {{ region.name }}
+              </option>
+            </select>
+          </div>
+        </div>
+
+        <div v-if="managerError" class="sm-error-msg">{{ managerError }}</div>
+        <div class="sm-modal-actions">
+          <button class="sm-btn sm-btn-primary" @click="saveManager" :disabled="savingManager">
+            {{ savingManager ? 'در حال ذخیره...' : '💾 ثبت مدیر' }}
+          </button>
+          <button class="sm-btn" @click="closeManager">انصراف</button>
+        </div>
+      </div>
+    </div>
+
     <!-- ── مودال حذف ── -->
     <div v-if="deleteTarget" class="sm-overlay" @click.self="deleteTarget = null">
       <div class="sm-modal sm-modal-sm">
@@ -110,6 +207,13 @@ export default {
   data() {
     return {
       search: '',
+      systemFilter: '',
+      managerTarget: null,
+      managerError: null,
+      savingManager: false,
+      managerRegions: [],
+      managerRegionsLoading: false,
+      managerForm: { national_code: '', zone_type: 'headquarter', province_code: '', region_code: '' },
       showModal: false,
       deleteTarget: null,
       saving: false,
@@ -120,19 +224,146 @@ export default {
     }
   },
   computed: {
-    ...mapGetters({ list: 'admin/systems', loading: 'admin/loading', error: 'admin/error', currentUser: 'currentUser' }),
+    ...mapGetters({
+      list: 'admin/systems',
+      users: 'admin/users',
+      provinces: 'admin/provinces',
+      loading: 'admin/loading',
+      error: 'admin/error',
+      currentUser: 'currentUser',
+    }),
     isSuperAdmin() { return !!(this.currentUser?.isAdmin) },
+    canManagePM() { return !!(this.currentUser?.isAdmin || this.currentUser?.isAnyAdmin) },
+    zoneOptions() {
+      return [
+        { value: 'headquarter', label: 'ستاد' },
+        { value: 'province', label: 'استان' },
+        { value: 'region', label: 'منطقه' },
+      ]
+    },
+    managerCandidates() {
+      return [...this.users]
+        .filter(user => user.national_code)
+        .sort((a, b) => (a.full_name || a.national_code).localeCompare(b.full_name || b.national_code))
+    },
     filtered() {
-      if (!this.search) return this.list
-      const q = this.search.toLowerCase()
+      const q = this.search.trim().toLowerCase()
       return this.list.filter(s =>
-        (s.name || '').toLowerCase().includes(q) ||
-        (s.code || '').toLowerCase().includes(q)
+        (!q ||
+          (s.name || '').toLowerCase().includes(q) ||
+          (s.code || '').toLowerCase().includes(q)) &&
+        (!this.systemFilter || s.code === this.systemFilter)
       )
     },
   },
   methods: {
-    load() { this.$store.dispatch('admin/fetchSystems') },
+    load() {
+      return Promise.all([
+        this.$store.dispatch('admin/fetchSystems'),
+        this.$store.dispatch('admin/fetchUsers'),
+        this.$store.dispatch('admin/fetchProvinces'),
+      ])
+    },
+    zoneLabel(zone) {
+      return { headquarter: 'ستاد', province: 'استان', region: 'منطقه' }[zone] || zone || '—'
+    },
+    projectManagers(systemCode) {
+      const assignments = []
+      this.users.forEach(user => {
+        ;(user.roles || []).forEach(role => {
+          if (role.type === 'project_manager' && role.system_code === systemCode) {
+            assignments.push({ user, role })
+          }
+        })
+      })
+      return assignments
+    },
+    managerNames(systemCode) {
+      return this.projectManagers(systemCode)
+        .map(assignment => assignment.user.full_name || assignment.user.national_code)
+        .join('، ')
+    },
+    openManager(system) {
+      this.managerTarget = system
+      this.managerError = null
+      this.managerRegions = []
+      this.managerForm = {
+        national_code: '',
+        zone_type: 'headquarter',
+        province_code: '',
+        region_code: '',
+      }
+    },
+    closeManager() {
+      if (this.savingManager) return
+      this.managerTarget = null
+      this.managerError = null
+      this.managerRegions = []
+    },
+    onManagerZoneChange() {
+      this.managerForm.province_code = ''
+      this.managerForm.region_code = ''
+      this.managerRegions = []
+    },
+    async loadManagerRegions() {
+      this.managerForm.region_code = ''
+      this.managerRegions = []
+      if (!this.managerForm.province_code || this.managerForm.zone_type !== 'region') return
+      this.managerRegionsLoading = true
+      try {
+        this.managerRegions = await this.$store.dispatch('admin/fetchRegions', this.managerForm.province_code)
+      } catch {
+        this.managerError = 'خطا در دریافت مناطق'
+      } finally {
+        this.managerRegionsLoading = false
+      }
+    },
+    async saveManager() {
+      if (!this.managerForm.national_code) { this.managerError = 'مدیر پروژه را انتخاب کنید'; return }
+      if (this.managerForm.zone_type !== 'headquarter' && !this.managerForm.province_code) {
+        this.managerError = 'استان را انتخاب کنید'; return
+      }
+      if (this.managerForm.zone_type === 'region' && !this.managerForm.region_code) {
+        this.managerError = 'منطقه را انتخاب کنید'; return
+      }
+
+      this.savingManager = true
+      this.managerError = null
+      try {
+        await this.$store.dispatch('admin/setProjectManager', {
+          national_code: this.managerForm.national_code,
+          system_code: this.managerTarget.code,
+          zone_type: this.managerForm.zone_type,
+          province_code: this.managerForm.province_code,
+          region_code: this.managerForm.region_code,
+        })
+        await this.$store.dispatch('admin/fetchUsers')
+        this.closeManager()
+      } catch (e) {
+        this.managerError = e.message || 'خطا در تعیین مدیر پروژه'
+      } finally {
+        this.savingManager = false
+      }
+    },
+    async removeManager(assignment) {
+      if (!window.confirm('آیا از حذف تخصیص این مدیر پروژه اطمینان دارید؟')) return
+      this.savingManager = true
+      this.managerError = null
+      try {
+        await this.$store.dispatch('admin/removeProjectManager', {
+          national_code: assignment.user.national_code,
+          system_code: this.managerTarget.code,
+          zone_type: assignment.role.zone || assignment.role.zone_type,
+          province_code: assignment.role.province_code || '',
+          region_code: assignment.role.region_code || '',
+        })
+        await this.$store.dispatch('admin/fetchUsers')
+      } catch (e) {
+        this.managerError = e.message || 'خطا در حذف مدیر پروژه'
+      } finally {
+        this.savingManager = false
+      }
+    },
     openAdd() { this.form = { code: '', name: '', gateway: '' }; this.formError = null; this.showModal = true },
     closeModal() { this.showModal = false },
     confirmDelete(s) { this.deleteTarget = s; this.deleteError = null },
@@ -168,6 +399,18 @@ export default {
 
 <style scoped>
 .sm-toolbar { display:flex; gap:10px; margin-bottom:16px; flex-wrap:wrap; }
+.sm-filter-input { flex:0 1 220px; }
+.sm-project-manager { min-width:180px; }
+.sm-manager-list { display:flex; flex-direction:column; gap:4px; }
+.sm-manager-chip { color:#1f2937; font-size:12px; }
+.sm-muted { color:#9ca3af; font-size:12px; }
+.sm-btn-manager { background:#eff6ff; color:#1d4ed8; border-color:#93c5fd; }
+.sm-btn-manager:hover { background:#dbeafe; }
+.sm-manager-modal { max-width:560px; }
+.sm-section-title { font-size:13px; font-weight:700; color:#374151; margin-bottom:8px; }
+.sm-manager-assignments { margin-bottom:20px; }
+.sm-manager-assignment { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 10px; margin-bottom:6px; border:1px solid #e5e7eb; border-radius:8px; background:#f8fafc; }
+.sm-assignment-meta { display:block; color:#6b7280; font-size:11px; margin-top:3px; }
 .sm-input { flex:1; min-width:180px; padding:8px 12px; border:1px solid #d1d5db; border-radius:8px; font-size:14px; font-family:inherit; }
 .sm-textarea { resize:vertical; min-height:72px; width:100%; }
 
