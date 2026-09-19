@@ -140,9 +140,15 @@
         <div class="sm-form">
           <div class="sm-field">
             <label>مدیر پروژه *</label>
+            <input
+              v-model="managerSearch"
+              class="sm-input"
+              placeholder="جستجوی نام یا کد ملی مدیر..."
+              autocomplete="off"
+            />
             <select v-model="managerForm.national_code" class="sm-input">
               <option value="">انتخاب کاربر...</option>
-              <option v-for="user in managerCandidates" :key="user.national_code" :value="user.national_code">
+              <option v-for="user in filteredManagerCandidates" :key="user.national_code" :value="user.national_code">
                 {{ user.full_name || user.national_code }}
               </option>
             </select>
@@ -209,6 +215,7 @@ export default {
       search: '',
       systemFilter: '',
       managerTarget: null,
+      managerSearch: '',
       managerError: null,
       savingManager: false,
       managerRegions: [],
@@ -245,6 +252,14 @@ export default {
       return [...this.users]
         .filter(user => user.national_code)
         .sort((a, b) => (a.full_name || a.national_code).localeCompare(b.full_name || b.national_code))
+    },
+    filteredManagerCandidates() {
+      const q = this.managerSearch.trim().toLowerCase()
+      if (!q) return this.managerCandidates
+      return this.managerCandidates.filter(user =>
+        (user.full_name || '').toLowerCase().includes(q) ||
+        String(user.national_code || '').includes(q)
+      )
     },
     filtered() {
       const q = this.search.trim().toLowerCase()
@@ -285,6 +300,7 @@ export default {
     },
     openManager(system) {
       this.managerTarget = system
+      this.managerSearch = ''
       this.managerError = null
       this.managerRegions = []
       this.managerForm = {
@@ -297,6 +313,7 @@ export default {
     closeManager() {
       if (this.savingManager) return
       this.managerTarget = null
+      this.managerSearch = ''
       this.managerError = null
       this.managerRegions = []
     },
