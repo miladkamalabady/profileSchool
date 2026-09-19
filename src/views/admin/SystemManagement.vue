@@ -140,18 +140,17 @@
         <div class="sm-form">
           <div class="sm-field">
             <label>مدیر پروژه *</label>
-            <input
-              v-model="managerSearch"
-              class="sm-input"
-              placeholder="جستجوی نام یا کد ملی مدیر..."
-              autocomplete="off"
+            <v-select
+              v-model="managerForm.national_code"
+              :options="managerCandidates"
+              :reduce="reduceManager"
+              :get-option-label="managerOptionLabel"
+              :filter="filterManagerOptions"
+              dir="rtl"
+              class="sm-select2"
+              placeholder="انتخاب یا جستجوی مدیر..."
+              :clearable="true"
             />
-            <select v-model="managerForm.national_code" class="sm-input">
-              <option value="">انتخاب کاربر...</option>
-              <option v-for="user in filteredManagerCandidates" :key="user.national_code" :value="user.national_code">
-                {{ user.full_name || user.national_code }}
-              </option>
-            </select>
           </div>
           <div class="sm-field">
             <label>حوزه فعالیت *</label>
@@ -208,14 +207,16 @@
 
 <script>
 import { mapGetters } from 'vuex'
+import vSelect from 'vue-select'
+import 'vue-select/dist/vue-select.css'
 export default {
   name: 'SystemManagement',
+  components: { vSelect },
   data() {
     return {
       search: '',
       systemFilter: '',
       managerTarget: null,
-      managerSearch: '',
       managerError: null,
       savingManager: false,
       managerRegions: [],
@@ -253,14 +254,6 @@ export default {
         .filter(user => user.national_code)
         .sort((a, b) => (a.full_name || a.national_code).localeCompare(b.full_name || b.national_code))
     },
-    filteredManagerCandidates() {
-      const q = this.managerSearch.trim().toLowerCase()
-      if (!q) return this.managerCandidates
-      return this.managerCandidates.filter(user =>
-        (user.full_name || '').toLowerCase().includes(q) ||
-        String(user.national_code || '').includes(q)
-      )
-    },
     filtered() {
       const q = this.search.trim().toLowerCase()
       return this.list.filter(s =>
@@ -282,6 +275,22 @@ export default {
     zoneLabel(zone) {
       return { headquarter: 'ستاد', province: 'استان', region: 'منطقه' }[zone] || zone || '—'
     },
+    reduceManager(user) {
+      return user?.national_code || ''
+    },
+    managerOptionLabel(user) {
+      if (!user) return ''
+      return user.full_name
+        ? `${user.full_name} (${user.national_code})`
+        : user.national_code
+    },
+    filterManagerOptions(options, search) {
+      const q = String(search || '').trim().toLowerCase()
+      if (!q) return options
+      return options.filter(user =>
+        `${user.full_name || ''} ${user.national_code || ''}`.toLowerCase().includes(q)
+      )
+    },
     projectManagers(systemCode) {
       const assignments = []
       this.users.forEach(user => {
@@ -300,7 +309,6 @@ export default {
     },
     openManager(system) {
       this.managerTarget = system
-      this.managerSearch = ''
       this.managerError = null
       this.managerRegions = []
       this.managerForm = {
@@ -313,7 +321,6 @@ export default {
     closeManager() {
       if (this.savingManager) return
       this.managerTarget = null
-      this.managerSearch = ''
       this.managerError = null
       this.managerRegions = []
     },
@@ -418,6 +425,10 @@ export default {
 .sm-toolbar { display:flex; gap:10px; margin-bottom:16px; flex-wrap:wrap; }
 .sm-filter-input { flex:0 1 220px; }
 .sm-project-manager { min-width:180px; }
+.sm-select2 { width:100%; }
+.sm-select2 >>> .vs__dropdown-toggle { min-height:38px; border:1px solid #d1d5db; border-radius:8px; padding:4px 8px; background:#fff; }
+.sm-select2 >>> .vs__search { font-family:inherit; font-size:14px; text-align:right; }
+.sm-select2 >>> .vs__selected { font-size:14px; }
 .sm-manager-list { display:flex; flex-direction:column; gap:4px; }
 .sm-manager-chip { color:#1f2937; font-size:12px; }
 .sm-muted { color:#9ca3af; font-size:12px; }
