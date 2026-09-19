@@ -183,11 +183,15 @@
         </div>
         <div :class="['form-field-group', { 'needs-fill': currentEmptyField === 'automationLetterDate' }]">
           <label class="field-label">تاریخ نامه اتوماسیون:</label>
-          <input
-            type="text"
-            class="field-input"
+          <date-picker
             v-model="form.automationLetterDate"
+            type="date"
+            format="jYYYY/jMM/jDD"
+            display-format="jYYYY/jMM/jDD"
+            locale="fa"
+            :editable="false"
             :placeholder="managerIsManual ? 'الزامی است' : 'اختیاری'"
+            input-class="field-input automation-date-input"
           />
         </div>
       </div>
@@ -365,6 +369,7 @@
 <script>
 import { mapGetters } from 'vuex'
 import axios from 'axios'
+import DatePicker from 'vue-persian-datetime-picker'
 import { apiHerasatUrl } from '@/constants/config'
 
 function todayJalali() {
@@ -404,6 +409,7 @@ function normalizeNationalCode(value) {
 
 export default {
   name: 'AccessRequestForm',
+  components: { DatePicker },
   data() {
     return {
       form: {
@@ -946,6 +952,11 @@ async confirmManagerNc() {
   min-width: 60px;
 }
 .field-input:focus { border-bottom-color: #0055a5; }
+.automation-date-input {
+  width: 100%;
+  min-width: 60px;
+}
+.automation-date-input:focus { border-bottom-color: #0055a5; }
 
 /* ===== select ===== */
 .select-wrap { flex: 1; min-width: 0; }
