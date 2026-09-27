@@ -50,6 +50,7 @@
               </td>
               <td><span :class="['sm-badge', sys.is_active != 0 ? 'sm-badge-active' : 'sm-badge-inactive']">{{ sys.is_active != 0 ? 'فعال' : 'غیرفعال' }}</span></td>
               <td class="sm-actions">
+                <button v-if="isSuperAdmin" class="sm-btn sm-btn-sm" @click="openEdit(sys)" title="ویرایش سامانه">✏ ویرایش</button>
                 <button
                   v-if="isSuperAdmin"
                   :class="['sm-btn sm-btn-sm', sys.is_active != 0 ? 'sm-btn-deactivate' : 'sm-btn-activate']"
@@ -80,11 +81,11 @@
     <!-- ── مودال افزودن ── -->
     <div v-if="showModal" class="sm-overlay" @click.self="closeModal">
       <div class="sm-modal">
-        <div class="sm-modal-title">افزودن سامانه جدید</div>
+        <div class="sm-modal-title">{{ editingId ? 'ویرایش سامانه' : 'افزودن سامانه جدید' }}</div>
         <div class="sm-form">
           <div class="sm-field">
             <label>کد سامانه *</label>
-            <input v-model="form.code" class="sm-input" placeholder="مثلاً: schools (حداکثر ۲۰ کاراکتر)" maxlength="20" />
+            <input v-model="form.code" class="sm-input" placeholder="مثلاً: schools (حداکثر ۲۰ کاراکتر)" maxlength="20" :disabled="!!editingId" />
           </div>
           <div class="sm-field">
             <label>نام سامانه *</label>
@@ -223,6 +224,7 @@ export default {
       managerRegionsLoading: false,
       managerForm: { national_code: '', zone_type: 'headquarter', province_code: '', region_code: '' },
       showModal: false,
+      editingId: null,
       deleteTarget: null,
       saving: false,
       formError: null,
@@ -388,17 +390,20 @@ export default {
         this.savingManager = false
       }
     },
-    openAdd() { this.form = { code: '', name: '', gateway: '' }; this.formError = null; this.showModal = true },
-    closeModal() { this.showModal = false },
+    openAdd() { this.editingId = null; this.form = { code: '', name: '', gateway: '' }; this.formError = null; this.showModal = true },
+    openEdit(sys) { this.editingId = sys.id; this.form = { code: sys.code, name: sys.name, gateway: sys.gateway || '' }; this.formError = null; this.showModal = true },
+    closeModal() { if (!this.saving) { this.showModal = false; this.editingId = null } },
     confirmDelete(s) { this.deleteTarget = s; this.deleteError = null },
     async save() {
       if (!this.form.code.trim()) { this.formError = 'کد سامانه الزامی است'; return }
       if (!this.form.name.trim()) { this.formError = 'نام سامانه الزامی است'; return }
       this.saving = true; this.formError = null
       try {
-        await this.$store.dispatch('admin/saveSystem', this.form)
+        await this.$store.dispatch(this.editingId ? 'admin/updateSystem' : 'admin/saveSystem',
+          this.editingId ? { id: this.editingId, name: this.form.name.trim(), gateway: this.form.gateway.trim() } : this.form)
         this.showModal = false
-      } catch (e) { this.formError = e?.response?.data?.message || 'خطا در ذخیره اطلاعات' }
+        this.editingId = null
+      } catch (e) { this.formError = e?.response?.data?.message || e?.message || 'خطا در ذخیره اطلاعات' }
       finally { this.saving = false }
     },
     async doDelete() {
