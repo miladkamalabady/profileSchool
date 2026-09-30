@@ -122,6 +122,11 @@ export default {
       if (!r.data?.status) throw new Error(r.data?.message || 'خطا')
       commit('upsertSystem', r.data.data)
     },
+    async updateSystem({ commit, rootState }, payload) {
+      const r = await axios.post(`${apiHerasatUrl}/System/AdminUpdate`, payload, { headers: authHeaders(rootState) })
+      if (!r.data?.status) throw new Error(r.data?.message || 'خطا')
+      commit('upsertSystem', r.data.data)
+    },
     async deleteSystem({ commit, rootState }, id) {
       const r = await axios.post(`${apiHerasatUrl}/System/AdminDelete`, { id }, { headers: authHeaders(rootState) })
       if (!r.data?.status) throw new Error(r.data?.message || 'خطا')
