@@ -51,6 +51,7 @@ try {
         case '/System/GetProjectManager': $system->getProjectManager(); break;
         case '/System/AdminGetAll':       $system->adminGetAll();       break;
         case '/System/AdminAdd':          $system->adminAdd();          break;
+        case '/System/AdminUpdate':       $system->adminUpdate();       break;
         case '/System/AdminDelete':       $system->adminDelete();       break;
         case '/System/AdminToggle':       $system->adminToggle();       break;
 

@@ -201,6 +201,40 @@ class SystemController {
         ]]);
     }
 
+    // POST /System/AdminUpdate — ویرایش نام و درگاه سامانه (فقط ادمین)
+    public function adminUpdate() {
+        requireMethod('POST');
+        requireAdmin();
+
+        $b       = getRequestBody();
+        $id      = (int)($b['id'] ?? 0);
+        $name    = trim($b['name'] ?? '');
+        $gateway = trim($b['gateway'] ?? '');
+        if (!$id) errorResponse('شناسه سامانه الزامی است');
+        if (!$name) errorResponse('نام سامانه الزامی است');
+
+        $db = getDB();
+        $stmt = $db->prepare("SELECT id FROM systems WHERE id = :id LIMIT 1");
+        $stmt->execute([':id' => $id]);
+        if (!$stmt->fetch()) errorResponse('سامانه یافت نشد', 404);
+
+        $db->prepare("UPDATE systems SET name = :name, gateway = :gateway WHERE id = :id")
+           ->execute([':name' => $name, ':gateway' => $gateway, ':id' => $id]);
+
+        $stmt = $db->prepare("
+            SELECT s.id, s.code, s.name, s.gateway, s.is_active,
+                   COUNT(ar.id) AS request_count
+            FROM systems s
+            LEFT JOIN access_requests ar ON ar.system_code = s.code
+            WHERE s.id = :id
+            GROUP BY s.id
+        ");
+        $stmt->execute([':id' => $id]);
+        $system = $stmt->fetch();
+        $system['request_count'] = (int)$system['request_count'];
+        jsonResponse(['status' => true, 'data' => $system]);
+    }
+
     // POST /System/AdminToggle — تغییر وضعیت فعال/غیرفعال سامانه (فقط ادمین)
     public function adminToggle() {
         requireMethod('POST');
