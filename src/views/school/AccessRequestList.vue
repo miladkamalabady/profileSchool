@@ -54,7 +54,7 @@
             :class="['hs-tab', { active: activeTab === 'archive' }]"
             @click="activeTab = 'archive'"
           >
-            آرشیو اقدامات
+            بایگانی
             <span class="hs-badge">{{ archiveRequests.length }}</span>
           </button>
         </div>
@@ -136,7 +136,7 @@
         <div v-else-if="activeTab === 'archive'" class="hs-tab-body">
           <div v-if="archiveRequests.length === 0" class="hs-state">
             <div class="hs-empty-icon">🗄</div>
-            <p>اقدامی در آرشیو وجود ندارد.</p>
+            <p>درخواستی در بایگانی وجود ندارد.</p>
           </div>
           <div v-else class="hs-table-wrap">
             <table class="hs-table">
@@ -145,8 +145,8 @@
                   <th>شماره</th>
                   <th>درخواست‌کننده</th>
                   <th>سامانه</th>
-                  <th>نقش من</th>
-                  <th>اقدام من</th>
+                  <th>نقش</th>
+                  <th>رویداد</th>
                   <th>تاریخ اقدام</th>
                   <th>وضعیت</th>
                   <th>عملیات</th>

@@ -381,6 +381,7 @@ class AccessRequestController {
                    status, current_step, created_at
             FROM access_requests
             WHERE requester_national_code = :nc
+              AND status <> 'rejected'
             ORDER BY created_at DESC
         ");
         $stmt->execute([':nc' => $nc]);
@@ -582,10 +583,35 @@ class AccessRequestController {
                 h.created_at  AS acted_at
             FROM access_request_history h
             JOIN access_requests ar ON ar.id = h.request_id
-            WHERE h.approver_national_code = :nc
-            ORDER BY h.created_at DESC
+            WHERE h.approver_national_code = :approver_nc
+
+            UNION ALL
+
+            SELECT
+                ar.id, ar.letter_number, ar.letter_date, ar.subject,
+                ar.access_zone, ar.system_title, ar.access_role,
+                ar.requester_full_name, ar.status, ar.current_step, ar.created_at,
+                'rejected'       AS my_action,
+                'درخواست‌دهنده' AS my_role,
+                COALESCE(
+                    (
+                        SELECT MAX(rh.created_at)
+                        FROM access_request_history rh
+                        WHERE rh.request_id = ar.id
+                          AND rh.action = 'rejected'
+                    ),
+                    ar.created_at
+                ) AS acted_at
+            FROM access_requests ar
+            WHERE ar.requester_national_code = :requester_nc
+              AND ar.status = 'rejected'
+
+            ORDER BY acted_at DESC
         ");
-        $stmt->execute([':nc' => $nc]);
+        $stmt->execute([
+            ':approver_nc'  => $nc,
+            ':requester_nc' => $nc,
+        ]);
 
         jsonResponse(['status' => true, 'data' => $stmt->fetchAll()]);
     }
