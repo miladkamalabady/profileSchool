@@ -151,8 +151,35 @@ class AdminController {
     // GET /Admin/GetAllUsers
     public function getAllUsers() {
         requireMethod('GET');
-        requireAnyAdmin();
+        $caller = requireAnyAdmin();
         $db = getDB();
+
+        $userWhere = '1=1';
+        $userParams = [];
+        if (!$caller['is_superadmin']) {
+            $scopes = [];
+            foreach ($caller['assignments'] as $i => $a) {
+                if ($a['level'] === 'headquarter') {
+                    $scopes = ['1=1'];
+                    $userParams = [];
+                    break;
+                }
+                if ($a['level'] === 'province') {
+                    $key = ':user_prov_' . $i;
+                    $scopes[] = 'u.province_code = ' . $key;
+                    $userParams[$key] = $a['province_code'];
+                } elseif ($a['level'] === 'region') {
+                    $p = ':user_rprov_' . $i;
+                    $g = ':user_reg_' . $i;
+                    $scopes[] = '(u.province_code = ' . $p . ' AND u.region_code = ' . $g . ')';
+                    $userParams[$p] = $a['province_code'];
+                    $userParams[$g] = $a['region_code'];
+                }
+            }
+            $userWhere = $scopes ? '(' . implode(' OR ', $scopes) . ')' : '0=1';
+        }
+
+
 
         // همه کاربران برای همه سطوح ادمین — مجوز عملیات (PM/SO) server-side کنترل می‌شود
         $stmt = $db->prepare("
@@ -166,9 +193,10 @@ class AdminController {
             FROM users u
             LEFT JOIN zones zp ON zp.code = u.province_code
             LEFT JOIN zones zr ON zr.code = u.region_code
+            WHERE $userWhere
             ORDER BY u.last_name, u.first_name
         ");
-        $stmt->execute();
+        $stmt->execute($userParams);
         $users = $stmt->fetchAll();
 
         // مدیران پروژه از system_managers
