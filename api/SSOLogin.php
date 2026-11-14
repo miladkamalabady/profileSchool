@@ -1,4 +1,7 @@
 <?php
+// Never expose legacy/bootstrap/diagnostic scripts via HTTP.
+if (PHP_SAPI !== 'cli') { http_response_code(410); exit; }
+
 require_once 'database.php';
 require_once 'jdf.php';
 require_once 'config.php';
