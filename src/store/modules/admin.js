@@ -121,6 +121,18 @@ export default {
         commit('setAdminAssignments', r.data?.data ?? [])
       } catch { commit('setAdminAssignments', []) }
     },
+    async findUserByNationalCode({ rootState }, nationalCode) {
+      try {
+        const r = await axios.get(`${apiHerasatUrl}/Admin/FindUserByNationalCode`, {
+          params: { national_code: nationalCode },
+          headers: authHeaders(rootState),
+        })
+        if (!r.data?.status || !r.data?.user) throw new Error('کاربر یافت نشد')
+        return r.data.user
+      } catch (e) {
+        throw new Error(e?.response?.data?.message || e.message || 'خطا در جستجوی کاربر')
+      }
+    },
     async setAdminAssignment({ rootState }, payload) {
       try {
         const r = await axios.post(`${apiHerasatUrl}/Admin/SetAdminAssignment`, payload, { headers: authHeaders(rootState) })
