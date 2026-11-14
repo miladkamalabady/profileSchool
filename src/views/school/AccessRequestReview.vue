@@ -222,7 +222,7 @@
           <div v-if="currentStep > 0" class="hs-activate-check">
             <label class="hs-activate-label">
               <input type="checkbox" v-model="confirmActivated" class="hs-activate-input" />
-              تأیید می‌کنم که دسترسی لازم را در سامانه <strong>{{ request.systemTitle || 'مربوطه' }}</strong> برای <strong>{{ request.fullName }}</strong> ایجاد کرده‌ام.
+              {{ currentStep === 2 ? 'تأیید می‌کنم که دسترسی لازم را در سامانه' : 'تأیید می‌کنم که دسترسی لازم را در سامانه' }} <strong>{{ request.systemTitle || 'مربوطه' }}</strong> برای <strong>{{ request.fullName }}</strong> {{ currentStep === 2 ? 'فعال کردم.' : 'ایجاد کرده‌ام.' }}
             </label>
           </div>
           <div class="hs-action-buttons">
