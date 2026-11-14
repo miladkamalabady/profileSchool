@@ -8,8 +8,6 @@ class BaleHelper {
 
     private const API_URL   = 'http://192.168.0.96:5800/api/BaleMessenger/sendMessage';
     private const TOKEN_URL = 'http://192.168.0.96:5800/user/login/GetToken';
-    private const USERNAME  = 'Farahani';
-    private const PASSWORD  = 'MoslemiEshghAst';
 
     private static function getSettings(): array {
         try {
@@ -22,9 +20,10 @@ class BaleHelper {
 
     /** دریافت توکن از سرور بله و ذخیره در دیتابیس */
     public static function fetchAndStoreToken(): ?string {
-        $url      = self::TOKEN_URL;
-        $username = self::USERNAME;
-        $password = self::PASSWORD;
+        $url      = getenv('BALE_TOKEN_URL') ?: self::TOKEN_URL;
+        $username = getenv('BALE_USERNAME') ?: '';
+        $password = getenv('BALE_PASSWORD') ?: '';
+        if ($username === '' || $password === '') return null;
 
         $curl = curl_init();
         curl_setopt_array($curl, [
@@ -68,7 +67,7 @@ class BaleHelper {
 
         $settings = self::getSettings();
         $token    = $settings['bale_token'] ?? '';
-        $apiUrl   = self::API_URL;
+        $apiUrl   = getenv('BALE_API_URL') ?: self::API_URL;
 
         // اگر توکن نداریم، یک بار بگیر
         if (!$token) {
