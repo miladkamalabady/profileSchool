@@ -269,7 +269,7 @@
 
     <div class="um-filters">
 
-      <input v-model="search" class="um-input" placeholder="جستجو در همه کاربران (نام، کد ملی)..." />
+      <input v-model.trim="search" class="um-input" placeholder="جستجو در همه کاربران (نام، کد ملی یا بخشی از متن)..." @keyup.enter="loadUsers" />
 
       <select v-model="filterProvince" class="um-select" aria-label="فیلتر استان کاربران">
         <option value="">همه استان‌ها</option>
@@ -293,7 +293,7 @@
         <option value="user">کاربر عادی</option>
       </select>
 
-      <button class="um-btn um-btn-primary" @click="load">🔄 به‌روزرسانی</button>
+      <button class="um-btn um-btn-primary" @click="loadUsers" :disabled="loading">🔄 {{ loading ? 'در حال جستجو...' : 'به‌روزرسانی و جستجو' }}</button>
 
     </div>
 
@@ -760,7 +760,6 @@ export default {
       filterRegion: '',
       filterRegions: [],
       filterRegionsLoading: false,
-      searchTimer: null,
       page: 1,
       perPage: 10,
 
@@ -1014,24 +1013,11 @@ export default {
   },
 
   watch: {
-    search() {
-      this.page = 1
-      clearTimeout(this.searchTimer)
-      this.searchTimer = setTimeout(() => this.loadUsers(), 400)
-    },
-
-    roleFilter() {
-      this.page = 1
-      this.loadUsers()
-    },
-
     async filterProvince(code) {
-      this.page = 1
       this.filterRegion = ''
       this.filterRegions = []
-      this.loadUsers()
+      this.filterRegionsLoading = !!code
       if (!code) return
-      this.filterRegionsLoading = true
       try {
         const result = await this.$store.dispatch('admin/fetchRegions', code)
         if (this.filterProvince === code) this.filterRegions = result
@@ -1042,19 +1028,12 @@ export default {
       }
     },
 
-    filterRegion() {
-      this.page = 1
-      this.loadUsers()
-    },
-
     perPage() {
       this.page = 1
     },
 
     totalPages(newValue) {
-      if (this.page > newValue) {
-        this.page = newValue
-      }
+      if (this.page > newValue) this.page = newValue
     },
   },
 
@@ -1071,6 +1050,7 @@ export default {
     zoneLabel(z) { return ZONE_LABEL[z] || z },
 
     loadUsers() {
+      this.page = 1
       return this.$store.dispatch('admin/fetchUsers', {
         search: this.search.trim(),
         role: this.roleFilter,
@@ -1656,7 +1636,6 @@ export default {
 
   created() { this.load() },
 
-  beforeDestroy() { clearTimeout(this.searchTimer) },
 
 }
 
