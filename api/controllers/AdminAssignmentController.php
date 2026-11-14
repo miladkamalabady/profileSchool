@@ -12,142 +12,204 @@ require_once __DIR__ . '/../helpers.php';
  */
 class AdminAssignmentController {
 
-    // GET /Admin/GetAllUsers
+    // GET /Admin/GetAllUsers?search=&province_code=&region_code=&role=&limit=1000
+    // Apply scope and filters before fetching related roles. Never return more than 1000 users.
     public function getAllUsers() {
         requireMethod('GET');
         $caller = requireAnyAdmin();
         $db = getDB();
+        $limit = min(1000, max(1, (int)($_GET['limit'] ?? 1000)));
+        $search = trim((string)($_GET['search'] ?? ''));
+        $province = trim((string)($_GET['province_code'] ?? ''));
+        $region = trim((string)($_GET['region_code'] ?? ''));
+        $role = trim((string)($_GET['role'] ?? ''));
 
-        $userWhere = '1=1';
-        $userParams = [];
+        if (mb_strlen($search, 'UTF-8') > 100) errorResponse('عبارت جستجو طولانی است');
+        if (($province !== '' && !preg_match('/^[0-9]{1,12}$/', $province))
+          || ($region !== '' && !preg_match('/^[0-9]{1,12}$/', $region))) {
+            errorResponse('کد استان یا منطقه نامعتبر است');
+        }
+        $allowedRoles = ['', 'superadmin', 'admin_headquarter', 'admin_province',
+                         'admin_region', 'project_manager', 'security', 'user'];
+        if (!in_array($role, $allowedRoles, true)) errorResponse('نقش نامعتبر است');
+
+        $conditions = [];
+        $params = [];
         if (!$caller['is_superadmin']) {
             $scopes = [];
             foreach ($caller['assignments'] as $i => $a) {
                 if ($a['level'] === 'headquarter') {
                     $scopes = ['1=1'];
-                    $userParams = [];
+                    $params = [];
                     break;
                 }
                 if ($a['level'] === 'province') {
-                    $key = ':user_prov_' . $i;
+                    $key = ':scope_province_' . $i;
                     $scopes[] = 'u.province_code = ' . $key;
-                    $userParams[$key] = $a['province_code'];
+                    $params[$key] = $a['province_code'];
                 } elseif ($a['level'] === 'region') {
-                    $p = ':user_rprov_' . $i;
-                    $g = ':user_reg_' . $i;
+                    $p = ':scope_region_province_' . $i;
+                    $g = ':scope_region_' . $i;
                     $scopes[] = '(u.province_code = ' . $p . ' AND u.region_code = ' . $g . ')';
-                    $userParams[$p] = $a['province_code'];
-                    $userParams[$g] = $a['region_code'];
+                    $params[$p] = $a['province_code'];
+                    $params[$g] = $a['region_code'];
                 }
             }
-            $userWhere = $scopes ? '(' . implode(' OR ', $scopes) . ')' : '0=1';
+            $conditions[] = $scopes ? '(' . implode(' OR ', $scopes) . ')' : '0=1';
+        }
+        if ($search !== '') {
+            $conditions[] = "(u.national_code LIKE :national_code_search
+                         OR u.first_name LIKE :first_name_search
+                         OR u.last_name LIKE :last_name_search
+                         OR CONCAT_WS(' ',u.first_name,u.last_name) LIKE :full_name_search)";
+            $like = '%' . $search . '%';
+            $params[':national_code_search'] = $like;
+            $params[':first_name_search'] = $like;
+            $params[':last_name_search'] = $like;
+            $params[':full_name_search'] = $like;
+        }
+        if ($province !== '') {
+            $conditions[] = 'u.province_code = :selected_province';
+            $params[':selected_province'] = $province;
+        }
+        if ($region !== '') {
+            $conditions[] = 'u.region_code = :selected_region';
+            $params[':selected_region'] = $region;
+            if ($province === '') {
+                // Region alone still operates inside the caller's server-side scope.
+                // It is not used to widen access.
+            }
+        }
+        if ($role === 'superadmin') {
+            $conditions[] = 'u.is_admin = 1';
+        } elseif (strpos($role, 'admin_') === 0) {
+            $level = substr($role, 6);
+            $conditions[] = "EXISTS (SELECT 1 FROM admin_assignments aa
+                              WHERE aa.national_code = u.national_code AND aa.level = :role_level)";
+            $params[':role_level'] = $level;
+        } elseif ($role === 'project_manager') {
+            $conditions[] = "EXISTS (SELECT 1 FROM system_managers sm WHERE sm.national_code = u.national_code)";
+        } elseif ($role === 'security') {
+            $conditions[] = "EXISTS (SELECT 1 FROM security_officers so WHERE so.national_code = u.national_code)";
+        } elseif ($role === 'user') {
+            $conditions[] = "u.is_admin = 0
+                 AND NOT EXISTS (SELECT 1 FROM admin_assignments aa WHERE aa.national_code = u.national_code)
+                 AND NOT EXISTS (SELECT 1 FROM system_managers sm WHERE sm.national_code = u.national_code)
+                 AND NOT EXISTS (SELECT 1 FROM security_officers so WHERE so.national_code = u.national_code)";
         }
 
-
-
+        $where = $conditions ? implode(' AND ', $conditions) : '1=1';
         $stmt = $db->prepare("
             SELECT u.id, u.national_code,
                    CONCAT(u.first_name,' ',u.last_name) AS full_name,
                    u.first_name, u.last_name, u.position, u.personnel_code,
-                   u.province_code, u.region_code, mobile, u.is_admin, u.last_login,
-                   COALESCE(zp.name, u.province_code) AS province_name,
-                   COALESCE(zr.name, u.region_code)   AS region_name
+                   u.province_code, u.region_code, u.mobile, u.is_admin, u.last_login,
+                   COALESCE(zp.name,u.province_code) AS province_name,
+                   COALESCE(zr.name,u.region_code) AS region_name
             FROM users u
             LEFT JOIN zones zp ON zp.code = u.province_code
             LEFT JOIN zones zr ON zr.code = u.region_code
-            WHERE $userWhere
-            ORDER BY u.last_name, u.first_name
+            WHERE $where
+            ORDER BY u.last_name, u.first_name, u.id
+            LIMIT :user_limit
         ");
-        $stmt->execute($userParams);
-        $users = $stmt->fetchAll();
+        foreach ($params as $key => $value) $stmt->bindValue($key, $value);
+        $stmt->bindValue(':user_limit', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        if (!$users) jsonResponse(['status' => true, 'data' => [], 'limit' => $limit, 'has_more' => false]);
 
-        // مدیران پروژه از system_managers
-        $pmRows = $db->query("
+        $codes = array_values(array_unique(array_column($users, 'national_code')));
+        $holders = implode(',', array_fill(0, count($codes), '?'));
+        $pmStmt = $db->prepare("
             SELECT sm.system_code, s.name AS system_name, sm.national_code,
                    sm.zone_type, sm.province_code, sm.region_code,
                    zp.name AS province_name, zr.name AS region_name
             FROM system_managers sm
-            LEFT JOIN systems s  ON s.code  = sm.system_code
-            LEFT JOIN zones   zp ON zp.code = sm.province_code
-            LEFT JOIN zones   zr ON zr.code = sm.region_code
-        ")->fetchAll(PDO::FETCH_ASSOC);
-
-        $pmMap     = [];
+            LEFT JOIN systems s ON s.code = sm.system_code
+            LEFT JOIN zones zp ON zp.code = sm.province_code
+            LEFT JOIN zones zr ON zr.code = sm.region_code
+            WHERE sm.national_code IN ($holders)
+        ");
+        $pmStmt->execute($codes);
+        $pmMap = [];
         $zoneLabel = ['headquarter' => 'ستاد', 'province' => 'استان', 'region' => 'منطقه'];
-        foreach ($pmRows as $pm) {
-            $loc         = array_filter([$pm['province_name'], $pm['region_name']]);
-            $systemTitle = trim($pm['system_name'] ?? '') ?: $pm['system_code'];
+        foreach ($pmStmt->fetchAll(PDO::FETCH_ASSOC) as $pm) {
+            $loc = array_filter([$pm['province_name'], $pm['region_name']]);
+            $systemTitle = trim((string)($pm['system_name'] ?? '')) ?: $pm['system_code'];
             $pmMap[$pm['national_code']][] = [
-                'type'          => 'project_manager',
-                'label'         => 'مدیر پروژه ' . $systemTitle . ' - ' . ($zoneLabel[$pm['zone_type']] ?? '') . ($loc ? ' (' . implode(' / ', $loc) . ')' : ''),
-                'zone'          => $pm['zone_type'],
+                'type' => 'project_manager',
+                'label' => 'مدیر پروژه ' . $systemTitle . ' - ' . ($zoneLabel[$pm['zone_type']] ?? '')
+                         . ($loc ? ' (' . implode(' / ', $loc) . ')' : ''),
+                'zone' => $pm['zone_type'],
                 'province_code' => $pm['province_code'],
-                'region_code'   => $pm['region_code'],
-                'system'        => $systemTitle,
-                'system_code'   => $pm['system_code'],
+                'region_code' => $pm['region_code'],
+                'system' => $systemTitle,
+                'system_code' => $pm['system_code'],
             ];
         }
-
-        // مسئولین حراست
-        $soRows = $db->query("
+        $soStmt = $db->prepare("
             SELECT so.national_code, so.zone_type, so.province, so.region,
                    zp.name AS province_name, zr.name AS region_name
             FROM security_officers so
             LEFT JOIN zones zp ON zp.code = so.province
             LEFT JOIN zones zr ON zr.code = so.region
-        ")->fetchAll(PDO::FETCH_ASSOC);
-
-        $soMap   = [];
+            WHERE so.national_code IN ($holders)
+        ");
+        $soStmt->execute($codes);
+        $soMap = [];
         $soLabel = ['region' => 'منطقه', 'province' => 'استان', 'headquarter' => 'ستاد'];
-        foreach ($soRows as $so) {
-            $loc = array_filter([$so['province_name'] ?? $so['province'], $so['region_name'] ?? $so['region']]);
+        foreach ($soStmt->fetchAll(PDO::FETCH_ASSOC) as $so) {
+            $loc = array_filter([$so['province_name'] ?? $so['province'],
+                                  $so['region_name'] ?? $so['region']]);
             $soMap[$so['national_code']][] = [
-                'type'     => 'security',
-                'label'    => 'مسئول حراست ' . ($soLabel[$so['zone_type']] ?? '') . ($loc ? ' (' . implode(' / ', $loc) . ')' : ''),
-                'zone'     => $so['zone_type'],
+                'type' => 'security',
+                'label' => 'مسئول حراست ' . ($soLabel[$so['zone_type']] ?? '')
+                         . ($loc ? ' (' . implode(' / ', $loc) . ')' : ''),
+                'zone' => $so['zone_type'],
                 'province' => $so['province'] ?? '',
-                'region'   => $so['region']   ?? '',
+                'region' => $so['region'] ?? '',
             ];
         }
-
-        // ادمین‌های تخصیصی
-        $adminRows = $db->query("
+        $aaStmt = $db->prepare("
             SELECT aa.national_code, aa.level, aa.province_code, aa.region_code,
                    zp.name AS province_name, zr.name AS region_name
             FROM admin_assignments aa
             LEFT JOIN zones zp ON zp.code = aa.province_code
             LEFT JOIN zones zr ON zr.code = aa.region_code
-        ")->fetchAll(PDO::FETCH_ASSOC);
-
-        $adminMap   = [];
+            WHERE aa.national_code IN ($holders)
+        ");
+        $aaStmt->execute($codes);
+        $adminMap = [];
         $adminLabel = ['headquarter' => 'ادمین ستاد', 'province' => 'ادمین استان', 'region' => 'ادمین منطقه'];
-        foreach ($adminRows as $ar) {
+        foreach ($aaStmt->fetchAll(PDO::FETCH_ASSOC) as $ar) {
             $loc = array_filter([$ar['province_name'], $ar['region_name']]);
             $adminMap[$ar['national_code']][] = [
-                'type'          => 'admin_' . $ar['level'],
-                'label'         => ($adminLabel[$ar['level']] ?? '') . ($loc ? ' (' . implode(' / ', $loc) . ')' : ''),
-                'level'         => $ar['level'],
+                'type' => 'admin_' . $ar['level'],
+                'label' => ($adminLabel[$ar['level']] ?? '')
+                         . ($loc ? ' (' . implode(' / ', $loc) . ')' : ''),
+                'level' => $ar['level'],
                 'province_code' => $ar['province_code'],
-                'region_code'   => $ar['region_code'],
+                'region_code' => $ar['region_code'],
                 'province_name' => $ar['province_name'] ?? '',
-                'region_name'   => $ar['region_name']   ?? '',
+                'region_name' => $ar['region_name'] ?? '',
             ];
         }
 
-        foreach ($users as &$r) {
-            $r['is_admin'] = (bool)$r['is_admin'];
-            $nc    = $r['national_code'];
+        foreach ($users as &$user) {
+            $user['is_admin'] = (bool)$user['is_admin'];
+            $nc = $user['national_code'];
             $roles = [];
-            if ($r['is_admin'])        $roles[] = ['type' => 'superadmin', 'label' => 'سوپر ادمین'];
+            if ($user['is_admin']) $roles[] = ['type' => 'superadmin', 'label' => 'سوپر ادمین'];
             if (isset($adminMap[$nc])) $roles = array_merge($roles, $adminMap[$nc]);
-            if (isset($pmMap[$nc]))    $roles = array_merge($roles, $pmMap[$nc]);
-            if (isset($soMap[$nc]))    $roles = array_merge($roles, $soMap[$nc]);
-            if (empty($roles))         $roles[] = ['type' => 'user', 'label' => 'کاربر عادی'];
-            $r['roles'] = $roles;
+            if (isset($pmMap[$nc])) $roles = array_merge($roles, $pmMap[$nc]);
+            if (isset($soMap[$nc])) $roles = array_merge($roles, $soMap[$nc]);
+            if (empty($roles)) $roles[] = ['type' => 'user', 'label' => 'کاربر عادی'];
+            $user['roles'] = $roles;
         }
-        unset($r);
-
-        jsonResponse(['status' => true, 'data' => $users]);
+        unset($user);
+        jsonResponse(['status' => true, 'data' => $users, 'limit' => $limit,
+                      'has_more' => count($users) === $limit]);
     }
 
     // POST /Admin/SetProjectManager
