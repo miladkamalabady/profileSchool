@@ -77,6 +77,7 @@ $uri = rtrim($uri, '/');
 
         // ===== مدیریت ادمین =====
         case '/Admin/GetRequestFilterOptions':       $admin->getRequestFilterOptions();              break;
+        case '/Admin/FindUserByNationalCode':         $admin->findUserByNationalCode();              break;
         case '/Admin/GetAllUsers':                   $adminAssignment->getAllUsers();                 break;
         case '/Admin/GetAllRequests':                $admin->getAllRequests();                        break;
         case '/Admin/GetAllRoles':                   $admin->getAllRoles();                           break;
