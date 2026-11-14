@@ -142,6 +142,42 @@ function requireAdmin(): array {
     return $user;
 }
 
+// SSO-derived provincial IT chief entitlement (never global admin).
+// Do not persist a grant: eligibility is reevaluated from the user's current
+// trusted SSO-synchronized job title and province on every request.
+function isProvincialITChief(array $user): bool {
+    $title = trim((string)($user['position'] ?? ''));
+    $title = str_replace(['ي', 'ك', '‌'], ['ی', 'ک', ' '], $title);
+    $title = preg_replace('/\\s+/u', ' ', $title);
+    $province = trim((string)($user['province_code'] ?? ''));
+    return $title === 'رئیس اداره فناوری اطلاعات'
+        && $province !== ''
+        && preg_match('/^[0-9]+$/', $province) === 1;
+}
+
+function getAdminAssignmentsForUser(array $user): array {
+    $stmt = getDB()->prepare("SELECT level, province_code, region_code
+                              FROM admin_assignments WHERE national_code = :nc");
+    $stmt->execute([':nc' => $user['national_code']]);
+    $assignments = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    if (isProvincialITChief($user)) {
+        $province = trim((string)$user['province_code']);
+        // Only the user's verified province is eligible. This entitlement
+        // does not grant headquarter or super-admin privileges.
+        $hasProvince = false;
+        foreach ($assignments as $a) {
+            if ($a['level'] === 'province' && $a['province_code'] === $province) {
+                $hasProvince = true;
+                break;
+            }
+        }
+        if (!$hasProvince) {
+            $assignments[] = ['level' => 'province', 'province_code' => $province, 'region_code' => ''];
+        }
+    }
+    return $assignments;
+}
+
 // اجازه به هر سطح ادمین (سوپر ادمین، ادمین ستاد، ادمین استان، ادمین منطقه)
 function requireAnyAdmin(): array {
     $user = requireAuth();
@@ -149,9 +185,7 @@ function requireAnyAdmin(): array {
     if ((int)$user['is_admin']) {
         return ['nc' => $nc, 'is_superadmin' => true, 'assignments' => []];
     }
-    $stmt = getDB()->prepare("SELECT level, province_code, region_code FROM admin_assignments WHERE national_code = :nc");
-    $stmt->execute([':nc' => $nc]);
-    $assignments = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $assignments = getAdminAssignmentsForUser($user);
     if (!count($assignments)) errorResponse('دسترسی ادمین لازم است', 403);
     return ['nc' => $nc, 'is_superadmin' => false, 'assignments' => $assignments];
 }
