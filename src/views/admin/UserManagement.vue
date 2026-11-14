@@ -254,7 +254,18 @@
 
     <div class="um-filters">
 
-      <input v-model="search" class="um-input" placeholder="جستجو (نام، کد ملی)..." />
+      <input v-model="search" class="um-input" placeholder="جستجو در همه کاربران (نام، کد ملی)..." />
+
+      <select v-model="filterProvince" class="um-select" aria-label="فیلتر استان کاربران">
+        <option value="">همه استان‌ها</option>
+        <option v-for="p in filterProvinces" :key="p.code" :value="p.code">{{ p.name }}</option>
+      </select>
+
+      <select v-model="filterRegion" class="um-select" aria-label="فیلتر منطقه کاربران"
+              :disabled="!filterProvince || filterRegionsLoading">
+        <option value="">همه مناطق</option>
+        <option v-for="r in filterRegions" :key="r.code" :value="r.code">{{ r.name }}</option>
+      </select>
 
       <select v-model="roleFilter" class="um-select um-role-filter" aria-label="فیلتر نقش کاربران">
         <option value="">همه نقش‌ها</option>
@@ -726,6 +737,11 @@ export default {
 
       search: '',
       roleFilter: '',
+      filterProvince: '',
+      filterRegion: '',
+      filterRegions: [],
+      filterRegionsLoading: false,
+      searchTimer: null,
       page: 1,
       perPage: 10,
 
@@ -819,26 +835,18 @@ export default {
 
     }),
 
+    filterProvinces() {
+      if (this.isSuperAdmin || this.hasHQAdminRole) return this.provinces
+      const scopes = new Set([
+        ...this.myProvinceAssignments.map(a => a.province_code),
+        ...this.myRegionAssignments.map(a => a.province_code),
+      ])
+      return this.provinces.filter(p => scopes.has(p.code))
+    },
+
     filtered() {
-
-      const q = this.search.trim().toLowerCase()
-
-      return this.list.filter(u => {
-
-        const matchesSearch = !q ||
-
-          (u.full_name || '').toLowerCase().includes(q) ||
-
-          (u.national_code || '').includes(q)
-
-        const matchesRole = !this.roleFilter ||
-
-          (u.roles || []).some(r => r.type === this.roleFilter)
-
-        return matchesSearch && matchesRole
-
-      })
-
+      // API already applies search, role and location filters before LIMIT 1000.
+      return this.list
     },
 
     totalPages() {
@@ -989,10 +997,35 @@ export default {
   watch: {
     search() {
       this.page = 1
+      clearTimeout(this.searchTimer)
+      this.searchTimer = setTimeout(() => this.loadUsers(), 400)
     },
 
     roleFilter() {
       this.page = 1
+      this.loadUsers()
+    },
+
+    async filterProvince(code) {
+      this.page = 1
+      this.filterRegion = ''
+      this.filterRegions = []
+      this.loadUsers()
+      if (!code) return
+      this.filterRegionsLoading = true
+      try {
+        const result = await this.$store.dispatch('admin/fetchRegions', code)
+        if (this.filterProvince === code) this.filterRegions = result
+      } catch {
+        if (this.filterProvince === code) this.filterRegions = []
+      } finally {
+        if (this.filterProvince === code) this.filterRegionsLoading = false
+      }
+    },
+
+    filterRegion() {
+      this.page = 1
+      this.loadUsers()
     },
 
     perPage() {
@@ -1018,9 +1051,18 @@ export default {
 
     zoneLabel(z) { return ZONE_LABEL[z] || z },
 
+    loadUsers() {
+      return this.$store.dispatch('admin/fetchUsers', {
+        search: this.search.trim(),
+        role: this.roleFilter,
+        province_code: this.filterProvince,
+        region_code: this.filterRegion,
+      })
+    },
+
     load() {
 
-      this.$store.dispatch('admin/fetchUsers')
+      this.loadUsers()
 
       this.$store.dispatch('admin/fetchSystems')
 
@@ -1565,6 +1607,8 @@ export default {
   },
 
   created() { this.load() },
+
+  beforeDestroy() { clearTimeout(this.searchTimer) },
 
 }
 
