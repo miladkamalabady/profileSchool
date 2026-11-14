@@ -395,60 +395,64 @@ class AccessRequestController {
     public function getInbox() {
         requireMethod('GET');
         $user = requireAuth();
-        $nc   = $user['national_code'];
-
+        $nc = $user['national_code'];
         $db = getDB();
 
-        $s0 = $db->prepare("
+        // Only the request's current approver can see it in their inbox.
+        // HQ, province and region have separate project-manager and security scopes.
+        $stmt = $db->prepare("
             SELECT DISTINCT ar.id, ar.letter_number, ar.letter_date, ar.subject,
                    ar.access_zone, ar.system_title, ar.access_role,
                    ar.requester_full_name, ar.status, ar.current_step, ar.created_at
             FROM access_requests ar
-            LEFT JOIN user_managers um ON um.national_code = ar.requester_national_code
             WHERE ar.status = 'pending'
-              AND ar.current_step = 0
-              AND (ar.manager_national_code = :nc OR um.manager_national_code = :nc2)
-            ORDER BY ar.created_at DESC
-        ");
-        $s0->execute([':nc' => $nc, ':nc2' => $nc]);
-        $rows = $s0->fetchAll();
-
-        $s1 = $db->prepare("
-            SELECT DISTINCT ar.id, ar.letter_number, ar.letter_date, ar.subject,
-                   ar.access_zone, ar.system_title, ar.access_role,
-                   ar.requester_full_name, ar.status, ar.current_step, ar.created_at
-            FROM access_requests ar
-            JOIN system_managers sm ON sm.system_code = ar.system_code
-            WHERE ar.status = 'pending'
-              AND ar.current_step = 1
-              AND sm.national_code = :nc
               AND (
-                (sm.zone_type = 'headquarter')
-                OR (sm.zone_type = 'province' AND sm.province_code = ar.requester_province)
-                OR (sm.zone_type = 'region' AND sm.province_code = ar.requester_province AND sm.region_code = ar.requester_region)
+                (ar.current_step = 0 AND (
+                    ar.manager_national_code = :manager_nc
+                    OR EXISTS (SELECT 1 FROM user_managers um
+                               WHERE um.national_code = ar.requester_national_code
+                                 AND um.manager_national_code = :mapped_manager_nc)
+                ))
+                OR
+                (ar.current_step = 1 AND EXISTS (
+                    SELECT 1 FROM system_managers sm
+                    WHERE sm.system_code = ar.system_code
+                      AND sm.national_code = :project_nc
+                      AND sm.zone_type = ar.access_zone
+                      AND (
+                         (ar.access_zone = 'headquarter'
+                          AND sm.province_code = '' AND sm.region_code = '')
+                         OR (ar.access_zone = 'province'
+                          AND sm.province_code = ar.requester_province AND sm.region_code = '')
+                         OR (ar.access_zone = 'region'
+                          AND sm.province_code = ar.requester_province
+                          AND sm.region_code = ar.requester_region)
+                      )
+                ))
+                OR
+                (ar.current_step = 2 AND EXISTS (
+                    SELECT 1 FROM security_officers so
+                    WHERE so.national_code = :security_nc
+                      AND so.zone_type = ar.access_zone
+                      AND (
+                         (ar.access_zone = 'headquarter'
+                          AND so.province = '' AND so.region = '')
+                         OR (ar.access_zone = 'province'
+                          AND so.province = ar.requester_province AND so.region = '')
+                         OR (ar.access_zone = 'region'
+                          AND so.province = ar.requester_province AND so.region = ar.requester_region)
+                      )
+                ))
               )
             ORDER BY ar.created_at DESC
         ");
-        $s1->execute([':nc' => $nc]);
-        $rows = array_merge($rows, $s1->fetchAll());
-
-        $s2 = $db->prepare("
-            SELECT ar.id, ar.letter_number, ar.letter_date, ar.subject,
-                   ar.access_zone, ar.system_title, ar.access_role,
-                   ar.requester_full_name, ar.status, ar.current_step, ar.created_at
-            FROM access_requests ar
-            JOIN security_officers so ON so.zone_type = ar.access_zone
-            WHERE ar.status = 'pending'
-              AND ar.current_step = 2
-              AND so.national_code = :nc
-              AND (so.province = '' OR so.province = ar.requester_province)
-              AND (so.region   = '' OR so.region   = ar.requester_region)
-            ORDER BY ar.created_at DESC
-        ");
-        $s2->execute([':nc' => $nc]);
-        $rows = array_merge($rows, $s2->fetchAll());
-
-        jsonResponse(['status' => true, 'data' => $rows]);
+        $stmt->execute([
+            ':manager_nc' => $nc,
+            ':mapped_manager_nc' => $nc,
+            ':project_nc' => $nc,
+            ':security_nc' => $nc,
+        ]);
+        jsonResponse(['status' => true, 'data' => $stmt->fetchAll()]);
     }
 
     /**
