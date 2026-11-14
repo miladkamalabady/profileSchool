@@ -91,6 +91,38 @@ class AdminController {
         jsonResponse(['status' => true, 'data' => $stmt->fetchAll(PDO::FETCH_ASSOC)]);
     }
 
+    // GET /Admin/FindUserByNationalCode?national_code=...
+    // Lookup only; never issues a login token or changes the selected user's session.
+    public function findUserByNationalCode() {
+        requireMethod('GET');
+        $caller = requireAnyAdmin();
+        $nc = trim((string)($_GET['national_code'] ?? ''));
+        if (!preg_match('/^[0-9]{10}$/', $nc)) errorResponse('کد ملی باید ۱۰ رقم باشد');
+        $stmt = getDB()->prepare("
+            SELECT national_code, CONCAT(first_name, ' ', last_name) AS full_name,
+                   position, province_code, region_code
+            FROM users WHERE national_code = :nc LIMIT 1
+        ");
+        $stmt->execute([':nc' => $nc]);
+        $user = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$user) errorResponse('کاربری با این کد ملی یافت نشد', 404);
+
+        if (!$caller['is_superadmin']) {
+            $allowed = false;
+            foreach ($caller['assignments'] as $a) {
+                if ($a['level'] === 'headquarter'
+                    || ($a['level'] === 'province' && $a['province_code'] === $user['province_code'])
+                    || ($a['level'] === 'region' && $a['province_code'] === $user['province_code']
+                        && $a['region_code'] === $user['region_code'])) {
+                    $allowed = true;
+                    break;
+                }
+            }
+            if (!$allowed) errorResponse('کاربر در حوزه دسترسی شما نیست', 403);
+        }
+        jsonResponse(['status' => true, 'user' => $user]);
+    }
+
     // POST /Admin/SetAdminAssignment
     // body: {national_code, level, province_code?, region_code?}
     public function setAdminAssignment() {
