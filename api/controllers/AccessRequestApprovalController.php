@@ -62,6 +62,13 @@ class AccessRequestApprovalController {
             ]);
             if ($stmt->fetchColumn()) return true;
         }
+        if (($req['access_zone'] ?? '') === 'region') {
+            return isRegionalAdminProjectManager(
+                $db, $nationalCode,
+                (string)($req['requester_province'] ?? ''),
+                (string)($req['requester_region'] ?? '')
+            );
+        }
         return false;
     }
 
@@ -177,6 +184,29 @@ class AccessRequestApprovalController {
                     $base['full_name']     = trim($row['full_name'] ?? '') ?: $base['national_code'];
                     $base['is_assigned']   = (bool)$base['national_code'];
                     return $base;
+                }
+            }
+            // A regional admin also acts as project manager for all systems
+            // in that exact region, even without a system_managers row.
+            if (($req['access_zone'] ?? '') === 'region') {
+                $stmt = $db->prepare("
+                    SELECT aa.national_code,
+                           CONCAT(u.first_name, ' ', u.last_name) AS full_name
+                    FROM admin_assignments aa
+                    LEFT JOIN users u ON u.national_code = aa.national_code
+                    WHERE aa.level = 'region'
+                      AND aa.province_code = :prov AND aa.region_code = :reg
+                    ORDER BY aa.national_code LIMIT 1
+                ");
+                $stmt->execute([
+                    ':prov' => $req['requester_province'] ?? '',
+                    ':reg' => $req['requester_region'] ?? '',
+                ]);
+                $row = $stmt->fetch(PDO::FETCH_ASSOC);
+                if ($row) {
+                    $base['national_code'] = trim($row['national_code'] ?? '');
+                    $base['full_name'] = trim($row['full_name'] ?? '') ?: $base['national_code'];
+                    $base['is_assigned'] = (bool)$base['national_code'];
                 }
             }
             return $base;
