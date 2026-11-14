@@ -71,9 +71,9 @@ class AccessRequestApprovalController {
             FROM security_officers
             WHERE national_code = :nc
               AND zone_type = :zone
-              AND ((:zone = 'headquarter' AND province = '' AND region = '')
-                OR (:zone = 'province' AND province = :prov AND region = '')
-                OR (:zone = 'region' AND province = :prov AND region = :reg))
+              AND ((zone_type = 'headquarter' AND province = '' AND region = '')
+                OR (zone_type = 'province' AND province = :prov AND region = '')
+                OR (zone_type = 'region' AND province = :prov AND region = :reg))
             LIMIT 1
         ");
         $stmt->execute([
@@ -189,9 +189,9 @@ class AccessRequestApprovalController {
                 FROM security_officers so
                 LEFT JOIN users u ON u.national_code = so.national_code
                 WHERE so.zone_type = :zone
-                  AND ((:zone = 'headquarter' AND so.province = '' AND so.region = '')
-                    OR (:zone = 'province' AND so.province = :prov AND so.region = '')
-                    OR (:zone = 'region' AND so.province = :prov AND so.region = :reg))
+                  AND ((so.zone_type = 'headquarter' AND so.province = '' AND so.region = '')
+                    OR (so.zone_type = 'province' AND so.province = :prov AND so.region = '')
+                    OR (so.zone_type = 'region' AND so.province = :prov AND so.region = :reg))
                 ORDER BY (so.province <> '') DESC, (so.region <> '') DESC
                 LIMIT 1
             ");
