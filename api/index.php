@@ -1,5 +1,8 @@
 <?php
 
+// Include bootstrap and routing in the same error boundary; missing secrets
+// must return controlled JSON rather than an uncaught PHP fatal error.
+try {
 // Load local deployment settings before helper/database constants are initialized.
 // Existing process environment always takes precedence over .env.
 $envFile = __DIR__ . '/.env';
@@ -36,7 +39,6 @@ $uri = strtok($_SERVER['REQUEST_URI'], '?');
 $uri = preg_replace('#^/apiherasat#', '', $uri);
 $uri = rtrim($uri, '/');
 
-try {
     $user                 = new UserController();
     $system               = new SystemController();
     $admin                = new AdminController();
@@ -119,8 +121,18 @@ try {
 
 } catch (PDOException $e) {
     error_log('Database error: ' . $e->getMessage());
-    errorResponse('خطای داخلی سرور', 500);
+    http_response_code(500);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['status' => false, 'message' => 'خطای داخلی سرور', 'error_code' => 'DATABASE_ERROR'], JSON_UNESCAPED_UNICODE);
 } catch (Throwable $e) {
-    error_log('Unhandled error: ' . $e->getMessage());
-    errorResponse('خطای داخلی سرور', 500);
+    error_log('Unhandled API error: ' . $e->getMessage());
+    $isConfigError = $e instanceof RuntimeException
+        && (strpos($e->getMessage(), 'must be configured') !== false);
+    http_response_code($isConfigError ? 503 : 500);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode([
+        'status' => false,
+        'message' => $isConfigError ? 'تنظیمات ضروری سرور تکمیل نشده است' : 'خطای داخلی سرور',
+        'error_code' => $isConfigError ? 'SERVER_CONFIG_MISSING' : 'INTERNAL_ERROR',
+    ], JSON_UNESCAPED_UNICODE);
 }
