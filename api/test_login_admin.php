@@ -1,4 +1,7 @@
 <?php
+// Only CLI execution is permitted for this maintenance script.
+if (PHP_SAPI !== 'cli') { http_response_code(403); exit; }
+
 // شبیه‌سازی منطق getByNationalCode برای تست is_any_admin
 require_once __DIR__ . '/db.php';
 $db = getDB();
