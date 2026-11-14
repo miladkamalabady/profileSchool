@@ -190,6 +190,36 @@ function requireAnyAdmin(): array {
     return ['nc' => $nc, 'is_superadmin' => false, 'assignments' => $assignments];
 }
 
+// Regional administrators are project managers for every system in their own
+// exact region. This permission is derived from current trusted assignments,
+// not copied into system_managers (which would leave stale grants on revocation).
+function isRegionalAdminProjectManager(PDO $db, string $nationalCode, string $provinceCode, string $regionCode): bool {
+    if ($provinceCode === '' || $regionCode === '') return false;
+    $stmt = $db->prepare("SELECT 1 FROM admin_assignments
+                          WHERE national_code = :nc AND level = 'region'
+                            AND province_code = :prov AND region_code = :reg
+                          LIMIT 1");
+    $stmt->execute([':nc' => $nationalCode, ':prov' => $provinceCode, ':reg' => $regionCode]);
+    return (bool)$stmt->fetchColumn();
+}
+
+// Ensure appointed regional officers are themselves users of the region.
+// Super administrators and HQ can appoint across locations; provincial admins
+// may appoint within their province. Regional admins only within own region.
+function callerCanAppointUserInZone(array $caller, array $target, string $zoneType, string $province, string $region): bool {
+    if ($caller['is_superadmin']) return true;
+    foreach ($caller['assignments'] as $a) {
+        if ($a['level'] === 'headquarter') return true;
+        if ($a['level'] === 'province' && $a['province_code'] === $province
+            && (string)($target['province_code'] ?? '') === $province) return true;
+        if ($a['level'] === 'region' && $zoneType === 'region'
+            && $a['province_code'] === $province && $a['region_code'] === $region
+            && (string)($target['province_code'] ?? '') === $province
+            && (string)($target['region_code'] ?? '') === $region) return true;
+    }
+    return false;
+}
+
 // آیا کاربر می‌تواند PM/SO در این حوزه را مدیریت کند؟
 // سوپر: همه / ادمین ستاد: همه / ادمین استان: استان خود + مناطق آن / ادمین منطقه: منطقه خود
 function callerCanManageZone(array $caller, string $zone_type, string $province_code = '', string $region_code = ''): bool {
