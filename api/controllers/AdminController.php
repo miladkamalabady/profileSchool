@@ -17,10 +17,19 @@ class AdminController {
 
         $assignments = [];
         if (!$caller['is_superadmin']) {
+            $zoneStmt = $db->prepare('SELECT name FROM zones WHERE code = :code LIMIT 1');
             foreach ($caller['assignments'] as $a) {
                 $entry = $a;
                 $entry['province_name'] = '';
                 $entry['region_name'] = '';
+                if (!empty($a['province_code'])) {
+                    $zoneStmt->execute([':code' => $a['province_code']]);
+                    $entry['province_name'] = $zoneStmt->fetchColumn() ?: '';
+                }
+                if (!empty($a['region_code'])) {
+                    $zoneStmt->execute([':code' => $a['region_code']]);
+                    $entry['region_name'] = $zoneStmt->fetchColumn() ?: '';
+                }
                 $assignments[] = $entry;
             }
         }
