@@ -70,7 +70,7 @@ curl_setopt_array($curl, [
     CURLOPT_POSTFIELDS => '',
     CURLOPT_HTTPHEADER => [
         'code: ' . $code,
-        'Authorization: Basic MTExOjIyMg==',
+        'Authorization: Basic ' . base64_encode((getenv('SSO_BASIC_AUTH_USER') ?: '') . ':' . (getenv('SSO_BASIC_AUTH_PASS') ?: '')),
         'Content-Length: 0'
     ],
 ]);
