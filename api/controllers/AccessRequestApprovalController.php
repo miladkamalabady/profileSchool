@@ -27,20 +27,16 @@ class AccessRequestApprovalController {
     }
 
     private static function projectManagerCandidates(array $req): array {
-        $zone     = trim($req['access_zone'] ?? '');
+        // Do not escalate regional/provincial requests to a different scope.
+        $zone = trim($req['access_zone'] ?? '');
         $province = trim($req['requester_province'] ?? '');
-        $region   = trim($req['requester_region'] ?? '');
-        $result   = [];
-
-        if ($zone === 'region') {
-            $result[] = ['region', $province, $region];
-            $result[] = ['province', $province, ''];
-        } elseif ($zone === 'province') {
-            $result[] = ['province', $province, ''];
+        $region = trim($req['requester_region'] ?? '');
+        if ($zone === 'headquarter') return [['headquarter', '', '']];
+        if ($zone === 'province' && $province !== '') return [['province', $province, '']];
+        if ($zone === 'region' && $province !== '' && $region !== '') {
+            return [['region', $province, $region]];
         }
-        $result[] = ['headquarter', '', ''];
-
-        return $result;
+        return [];
     }
 
     private static function isProjectManagerForRequest(PDO $db, array $req, string $nationalCode): bool {
@@ -75,8 +71,9 @@ class AccessRequestApprovalController {
             FROM security_officers
             WHERE national_code = :nc
               AND zone_type = :zone
-              AND (province = '' OR province = :prov)
-              AND (region = '' OR region = :reg)
+              AND ((:zone = 'headquarter' AND province = '' AND region = '')
+                OR (:zone = 'province' AND province = :prov AND region = '')
+                OR (:zone = 'region' AND province = :prov AND region = :reg))
             LIMIT 1
         ");
         $stmt->execute([
@@ -192,8 +189,9 @@ class AccessRequestApprovalController {
                 FROM security_officers so
                 LEFT JOIN users u ON u.national_code = so.national_code
                 WHERE so.zone_type = :zone
-                  AND (so.province = '' OR so.province = :prov)
-                  AND (so.region = '' OR so.region = :reg)
+                  AND ((:zone = 'headquarter' AND so.province = '' AND so.region = '')
+                    OR (:zone = 'province' AND so.province = :prov AND so.region = '')
+                    OR (:zone = 'region' AND so.province = :prov AND so.region = :reg))
                 ORDER BY (so.province <> '') DESC, (so.region <> '') DESC
                 LIMIT 1
             ");
