@@ -333,6 +333,26 @@ class AccessRequestController {
                 }
             }
 
+            // Region admins automatically act as project managers for
+            // every system within their own exact region.
+            if ($zone === 'region' && $province !== '' && $region !== '') {
+                $stmt = $db->prepare("
+                    SELECT aa.national_code,
+                           CONCAT(u.first_name, ' ', u.last_name) AS full_name
+                    FROM admin_assignments aa
+                    LEFT JOIN users u ON u.national_code = aa.national_code
+                    WHERE aa.level = 'region'
+                      AND aa.province_code = :prov AND aa.region_code = :reg
+                    ORDER BY aa.national_code LIMIT 1
+                ");
+                $stmt->execute([':prov' => $province, ':reg' => $region]);
+                $row = $stmt->fetch(PDO::FETCH_ASSOC);
+                if ($row) {
+                    $base['national_code'] = trim($row['national_code'] ?? '');
+                    $base['full_name'] = trim($row['full_name'] ?? '') ?: $base['national_code'];
+                    $base['is_assigned'] = (bool)$base['national_code'];
+                }
+            }
             return $base;
         }
 
@@ -415,7 +435,16 @@ class AccessRequestController {
                                  AND um.manager_national_code = :mapped_manager_nc)
                 ))
                 OR
-                (ar.current_step = 1 AND EXISTS (
+                (ar.current_step = 1 AND (
+                  EXISTS (
+                    SELECT 1 FROM admin_assignments aa
+                    WHERE aa.national_code = :region_admin_nc
+                      AND aa.level = 'region'
+                      AND ar.access_zone = 'region'
+                      AND aa.province_code = ar.requester_province
+                      AND aa.region_code = ar.requester_region
+                  )
+                  OR EXISTS (
                     SELECT 1 FROM system_managers sm
                     WHERE sm.system_code = ar.system_code
                       AND sm.national_code = :project_nc
@@ -429,6 +458,7 @@ class AccessRequestController {
                           AND sm.province_code = ar.requester_province
                           AND sm.region_code = ar.requester_region)
                       )
+                  )
                 ))
                 OR
                 (ar.current_step = 2 AND EXISTS (
@@ -450,6 +480,7 @@ class AccessRequestController {
         $stmt->execute([
             ':manager_nc' => $nc,
             ':mapped_manager_nc' => $nc,
+            ':region_admin_nc' => $nc,
             ':project_nc' => $nc,
             ':security_nc' => $nc,
         ]);
