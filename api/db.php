@@ -9,8 +9,8 @@ define('DB_CHARSET', 'utf8mb4');
 function getDB(): PDO {
     static $pdo = null;
     if ($pdo === null) {
-        if (DB_USER === '' || DB_PASS === '') {
-            throw new RuntimeException('Database credentials must be configured');
+        if (DB_USER === '') {
+            throw new RuntimeException('Database username must be configured');
         }
         $dsn = 'mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=' . DB_CHARSET;
         $pdo = new PDO($dsn, DB_USER, DB_PASS, [
