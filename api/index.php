@@ -1,5 +1,23 @@
 <?php
 
+// Load local deployment settings before helper/database constants are initialized.
+// Existing process environment always takes precedence over .env.
+$envFile = __DIR__ . '/.env';
+if (is_file($envFile) && is_readable($envFile)) {
+    foreach (file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $entry) {
+        $entry = trim($entry);
+        if ($entry === '' || $entry[0] === '#') continue;
+        $parts = explode('=', $entry, 2);
+        if (count($parts) !== 2) continue;
+        $key = trim($parts[0]);
+        if (!preg_match('/^[A-Z][A-Z0-9_]*$/', $key)) continue;
+        if (getenv($key) === false) {
+            $value = trim($parts[1]);
+            putenv($key . '=' . trim($value, "\"'"));
+        }
+    }
+}
+
 require_once __DIR__ . '/helpers.php';
 require_once __DIR__ . '/controllers/UserController.php';
 require_once __DIR__ . '/controllers/SystemController.php';
