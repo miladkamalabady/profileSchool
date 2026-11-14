@@ -24,7 +24,7 @@ class AdminAssignmentController {
         $region = trim((string)($_GET['region_code'] ?? ''));
         $role = trim((string)($_GET['role'] ?? ''));
 
-        if (mb_strlen($search, 'UTF-8') > 100) errorResponse('عبارت جستجو طولانی است');
+        if (strlen($search) > 400) errorResponse('عبارت جستجو طولانی است');
         if (($province !== '' && !preg_match('/^[0-9]{1,12}$/', $province))
           || ($region !== '' && !preg_match('/^[0-9]{1,12}$/', $region))) {
             errorResponse('کد استان یا منطقه نامعتبر است');
