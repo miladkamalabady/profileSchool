@@ -9,7 +9,10 @@ if (file_exists($envPath)) {
         $line = trim($line);
         if ($line === '' || $line[0] === '#') continue;
         [$key, $value] = array_pad(explode('=', $line, 2), 2, '');
-        putenv(trim($key) . '=' . trim($value));
+        $envKey = trim($key);
+        if (preg_match('/^[A-Z][A-Z0-9_]*$/', $envKey) && getenv($envKey) === false) {
+            putenv($envKey . '=' . trim($value, "\"'"));
+        }
     }
 }
 
