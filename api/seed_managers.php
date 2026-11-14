@@ -1,4 +1,7 @@
 <?php
+// Only CLI execution is permitted for this maintenance script.
+if (PHP_SAPI !== 'cli') { http_response_code(403); exit; }
+
 /**
  * seed_managers.php
  * اجرا: http://localhost/apiherasat/seed_managers.php
