@@ -2,6 +2,13 @@ Options -Indexes
 
 RewriteEngine On
 
+# Only the front controller may be requested as a PHP script.
+# Direct access to legacy login, checks, seed/migration, config and controller files is forbidden.
+RewriteRule ^(?!index\.php$).+\.php$ - [F,L,NC]
+
+# Never serve environment and other dotfiles.
+RewriteRule (^|/)\. - [F,L]
+
 # Pass Authorization header to PHP (Apache strips it by default)
 RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 
