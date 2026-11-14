@@ -120,9 +120,13 @@ class AdminAssignmentWriteController {
 
         $db = getDB();
 
-        $u = $db->prepare('SELECT 1 FROM users WHERE national_code = :nc LIMIT 1');
+        $u = $db->prepare('SELECT province_code, region_code FROM users WHERE national_code = :nc LIMIT 1');
         $u->execute([':nc' => $nc]);
-        if (!$u->fetchColumn()) errorResponse('کاربر یافت نشد', 404);
+        $target = $u->fetch(PDO::FETCH_ASSOC);
+        if (!$target) errorResponse('کاربر یافت نشد', 404);
+        if (!callerCanAppointUserInZone($caller, $target, $zone, $prov, $reg)) {
+            errorResponse('کاربر انتخابی در حوزه دسترسی شما نیست', 403);
+        }
 
         if (self::exactProjectManagerExists($db, $nc, $code, $zone, $prov, $reg)) {
             errorResponse('این کاربر قبلاً مدیر پروژه این سامانه در همین حوزه است');
@@ -203,9 +207,13 @@ class AdminAssignmentWriteController {
 
         $db = getDB();
 
-        $u = $db->prepare('SELECT 1 FROM users WHERE national_code = :nc LIMIT 1');
+        $u = $db->prepare('SELECT province_code, region_code FROM users WHERE national_code = :nc LIMIT 1');
         $u->execute([':nc' => $nc]);
-        if (!$u->fetchColumn()) errorResponse('کاربر یافت نشد', 404);
+        $target = $u->fetch(PDO::FETCH_ASSOC);
+        if (!$target) errorResponse('کاربر یافت نشد', 404);
+        if (!callerCanAppointUserInZone($caller, $target, $zone, $prov, $reg)) {
+            errorResponse('کاربر انتخابی در حوزه دسترسی شما نیست', 403);
+        }
 
         if (self::exactSecurityOfficerExists($db, $nc, $zone, $prov, $reg)) {
             errorResponse('این کاربر قبلاً مسئول حراست این حوزه است');
