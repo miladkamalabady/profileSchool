@@ -1,4 +1,7 @@
 <?php
+// Only CLI execution is permitted for this legacy/maintenance script.
+if (PHP_SAPI !== 'cli') { http_response_code(403); exit; }
+
 // Never expose legacy/bootstrap/diagnostic scripts via HTTP.
 if (PHP_SAPI !== 'cli') { http_response_code(410); exit; }
 
