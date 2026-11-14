@@ -50,21 +50,26 @@
 
           <div v-if="showAddHQ" class="um-add-admin-form">
 
-            <select v-model="newAdmin.hq_nc" class="um-select">
-
-              <option value="">انتخاب کاربر...</option>
-
-              <option v-for="u in list" :key="u.national_code" :value="u.national_code">
-
-                {{ u.full_name }} — {{ u.national_code }}
-
-              </option>
-
-            </select>
+            <div class="um-admin-lookup">
+              <input v-model.trim="adminLookupCode" class="um-input" inputmode="numeric" maxlength="10"
+                     placeholder="کد ملی ۱۰ رقمی کاربر" aria-label="کد ملی کاربر"
+                     @input="clearAdminLookup" @keyup.enter="findAdminUser" />
+              <button class="um-btn um-btn-primary um-btn-sm" type="button"
+                      :disabled="findingAdminUser || !/^\\d{10}$/.test(adminLookupCode)"
+                      @click="findAdminUser">
+                {{ findingAdminUser ? 'در حال جستجو...' : 'جستجوی کاربر' }}
+              </button>
+            </div>
+            <div v-if="foundAdminUser" class="um-admin-found">
+              کاربر یافت شد: <strong>{{ foundAdminUser.full_name }}</strong>
+              <span v-if="foundAdminUser.position"> — {{ foundAdminUser.position }}</span>
+              <span> ({{ foundAdminUser.national_code }})</span>
+            </div>
+            <div v-if="adminLookupError" class="um-error-msg">{{ adminLookupError }}</div>
 
             <div class="um-add-form-actions">
 
-              <button class="um-btn um-btn-primary um-btn-sm" @click="doAddAdmin('headquarter')" :disabled="savingAdmin">
+              <button class="um-btn um-btn-primary um-btn-sm" @click="doAddAdmin('headquarter')"  :disabled="savingAdmin || !foundAdminUser">
 
                 {{ savingAdmin ? '...' : '✔ ثبت' }}
 
@@ -120,17 +125,22 @@
 
           <div v-if="showAddProvince" class="um-add-admin-form">
 
-            <select v-model="newAdmin.province_nc" class="um-select">
-
-              <option value="">انتخاب کاربر...</option>
-
-              <option v-for="u in list" :key="u.national_code" :value="u.national_code">
-
-                {{ u.full_name }} — {{ u.national_code }}
-
-              </option>
-
-            </select>
+            <div class="um-admin-lookup">
+              <input v-model.trim="adminLookupCode" class="um-input" inputmode="numeric" maxlength="10"
+                     placeholder="کد ملی ۱۰ رقمی کاربر" aria-label="کد ملی کاربر"
+                     @input="clearAdminLookup" @keyup.enter="findAdminUser" />
+              <button class="um-btn um-btn-primary um-btn-sm" type="button"
+                      :disabled="findingAdminUser || !/^\\d{10}$/.test(adminLookupCode)"
+                      @click="findAdminUser">
+                {{ findingAdminUser ? 'در حال جستجو...' : 'جستجوی کاربر' }}
+              </button>
+            </div>
+            <div v-if="foundAdminUser" class="um-admin-found">
+              کاربر یافت شد: <strong>{{ foundAdminUser.full_name }}</strong>
+              <span v-if="foundAdminUser.position"> — {{ foundAdminUser.position }}</span>
+              <span> ({{ foundAdminUser.national_code }})</span>
+            </div>
+            <div v-if="adminLookupError" class="um-error-msg">{{ adminLookupError }}</div>
 
             <select v-model="newAdmin.province_code" class="um-select">
 
@@ -142,7 +152,7 @@
 
             <div class="um-add-form-actions">
 
-              <button class="um-btn um-btn-primary um-btn-sm" @click="doAddAdmin('province')" :disabled="savingAdmin">
+              <button class="um-btn um-btn-primary um-btn-sm" @click="doAddAdmin('province')"  :disabled="savingAdmin || !foundAdminUser">
 
                 {{ savingAdmin ? '...' : '✔ ثبت' }}
 
@@ -198,17 +208,22 @@
 
           <div v-if="showAddRegion" class="um-add-admin-form">
 
-            <select v-model="newAdmin.region_nc" class="um-select">
-
-              <option value="">انتخاب کاربر...</option>
-
-              <option v-for="u in list" :key="u.national_code" :value="u.national_code">
-
-                {{ u.full_name }} — {{ u.national_code }}
-
-              </option>
-
-            </select>
+            <div class="um-admin-lookup">
+              <input v-model.trim="adminLookupCode" class="um-input" inputmode="numeric" maxlength="10"
+                     placeholder="کد ملی ۱۰ رقمی کاربر" aria-label="کد ملی کاربر"
+                     @input="clearAdminLookup" @keyup.enter="findAdminUser" />
+              <button class="um-btn um-btn-primary um-btn-sm" type="button"
+                      :disabled="findingAdminUser || !/^\\d{10}$/.test(adminLookupCode)"
+                      @click="findAdminUser">
+                {{ findingAdminUser ? 'در حال جستجو...' : 'جستجوی کاربر' }}
+              </button>
+            </div>
+            <div v-if="foundAdminUser" class="um-admin-found">
+              کاربر یافت شد: <strong>{{ foundAdminUser.full_name }}</strong>
+              <span v-if="foundAdminUser.position"> — {{ foundAdminUser.position }}</span>
+              <span> ({{ foundAdminUser.national_code }})</span>
+            </div>
+            <div v-if="adminLookupError" class="um-error-msg">{{ adminLookupError }}</div>
 
             <select v-model="newAdmin.region_province_code" class="um-select" @change="loadRegionRegions">
 
@@ -228,7 +243,7 @@
 
             <div class="um-add-form-actions">
 
-              <button class="um-btn um-btn-primary um-btn-sm" @click="doAddAdmin('region')" :disabled="savingAdmin">
+              <button class="um-btn um-btn-primary um-btn-sm" @click="doAddAdmin('region')"  :disabled="savingAdmin || !foundAdminUser">
 
                 {{ savingAdmin ? '...' : '✔ ثبت' }}
 
@@ -737,6 +752,10 @@ export default {
 
       search: '',
       roleFilter: '',
+      adminLookupCode: '',
+      foundAdminUser: null,
+      findingAdminUser: false,
+      adminLookupError: '',
       filterProvince: '',
       filterRegion: '',
       filterRegions: [],
@@ -1089,6 +1108,9 @@ export default {
       this.showAddHQ = this.showAddProvince = this.showAddRegion = false
 
       this.newAdmin = { hq_nc: '', province_nc: '', province_code: '', region_nc: '', region_province_code: '', region_code: '' }
+      this.adminLookupCode = ''
+      this.foundAdminUser = null
+      this.adminLookupError = ''
 
       this.regionRegions = []
 
@@ -1098,6 +1120,32 @@ export default {
 
       if (type === 'region')   this.showAddRegion    = true
 
+    },
+
+    clearAdminLookup() {
+      this.foundAdminUser = null
+      this.adminLookupError = ''
+    },
+
+    async findAdminUser() {
+      const code = this.adminLookupCode.trim()
+      this.foundAdminUser = null
+      this.adminLookupError = ''
+      if (!/^\\d{10}$/.test(code)) {
+        this.adminLookupError = 'کد ملی باید ۱۰ رقم باشد'
+        return
+      }
+      this.findingAdminUser = true
+      try {
+        const user = await this.$store.dispatch('admin/findUserByNationalCode', code)
+        if (this.adminLookupCode.trim() === code) this.foundAdminUser = user
+      } catch (e) {
+        if (this.adminLookupCode.trim() === code) {
+          this.adminLookupError = e.message || 'کاربر یافت نشد'
+        }
+      } finally {
+        this.findingAdminUser = false
+      }
     },
 
     async loadRegionRegions() {
@@ -1122,29 +1170,29 @@ export default {
 
       if (level === 'headquarter') {
 
-        nc = this.newAdmin.hq_nc
+        nc = this.foundAdminUser?.national_code || ''
 
-        if (!nc) { this.adminError = 'کاربر را انتخاب کنید'; return }
+        if (!nc) { this.adminError = 'ابتدا کد ملی را جستجو و کاربر را انتخاب کنید'; return }
 
       } else if (level === 'province') {
 
-        nc   = this.newAdmin.province_nc
+        nc   = this.foundAdminUser?.national_code || ''
 
         prov = this.newAdmin.province_code
 
-        if (!nc)   { this.adminError = 'کاربر را انتخاب کنید'; return }
+        if (!nc)   { this.adminError = 'ابتدا کد ملی را جستجو و کاربر را انتخاب کنید'; return }
 
         if (!prov) { this.adminError = 'استان را انتخاب کنید'; return }
 
       } else if (level === 'region') {
 
-        nc   = this.newAdmin.region_nc
+        nc   = this.foundAdminUser?.national_code || ''
 
         prov = this.newAdmin.region_province_code
 
         reg  = this.newAdmin.region_code
 
-        if (!nc)   { this.adminError = 'کاربر را انتخاب کنید'; return }
+        if (!nc)   { this.adminError = 'ابتدا کد ملی را جستجو و کاربر را انتخاب کنید'; return }
 
         if (!prov) { this.adminError = 'استان را انتخاب کنید'; return }
 
