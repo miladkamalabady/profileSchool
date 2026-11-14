@@ -185,6 +185,8 @@ class AccessRequestSubmitController {
     }
 
     private static function fetchUnitDes(string $personnelCode): string {
+        $apiToken = getenv('UNIT_DES_API_TOKEN');
+        if (!$apiToken) return '';
         try {
             $ch = curl_init('http://192.168.0.113:5100/api/hokm/SignificationList');
             curl_setopt_array($ch, [
@@ -192,7 +194,7 @@ class AccessRequestSubmitController {
                 CURLOPT_POST           => true,
                 CURLOPT_POSTFIELDS     => json_encode(['empId' => $personnelCode]),
                 CURLOPT_HTTPHEADER     => [
-                    'token: 123',
+                    'token: ' . $apiToken,
                     'Content-Type: application/json',
                 ],
                 CURLOPT_TIMEOUT        => 5,
