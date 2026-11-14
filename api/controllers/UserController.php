@@ -145,9 +145,11 @@ class UserController {
             $isAdmin = false;
         }
 
-        $aStmt = $db->prepare("SELECT COUNT(*) FROM admin_assignments WHERE national_code = :nc");
-        $aStmt->execute([':nc' => $nationalCode]);
-        $isAnyAdmin = $isAdmin || ((int)$aStmt->fetchColumn() > 0);
+        $isAnyAdmin = $isAdmin || count(getAdminAssignmentsForUser([
+            'national_code' => $nationalCode,
+            'position' => $position,
+            'province_code' => $provinceCode,
+        ])) > 0;
 
         $provinceName = $this->getZoneName($db, $provinceCode);
         $regionName   = $this->getZoneName($db, $regionCode);
@@ -192,8 +194,10 @@ class UserController {
             $unitDes = self::fetchUnitDes((string)$user['id'],(string)$user['personnel_code']);
         }
 
+        $isAnyAdmin = (bool)$user['is_admin'] || count(getAdminAssignmentsForUser($user)) > 0;
         jsonResponse([
             'status' => true,
+            'is_any_admin' => $isAnyAdmin,
             'user'   => [
                 'id'             => (int)$user['id'],
                 'national_code'  => $user['national_code'],
@@ -208,6 +212,7 @@ class UserController {
                 'region_name'    => $this->getZoneName($db, $regionCode),
                 'mobile'         => $user['mobile'],
                 'is_admin'       => (bool)$user['is_admin'],
+                'is_any_admin'   => $isAnyAdmin,
                 'unit_des'       => $unitDes,
             ],
         ]);
@@ -364,7 +369,7 @@ class UserController {
         // بررسی نقش ادمین: سوپر ادمین یا ادمین استان/منطقه
         $aStmt = $db->prepare("SELECT COUNT(*) FROM admin_assignments WHERE national_code = :nc");
         $aStmt->execute([':nc' => $nationalCode]);
-        $isAnyAdmin = (bool)$user['is_admin'] || ((int)$aStmt->fetchColumn() > 0);
+        $isAnyAdmin = (bool)$user['is_admin'] || count(getAdminAssignmentsForUser($user)) > 0;
 
         jsonResponse([
             'status'       => true,
