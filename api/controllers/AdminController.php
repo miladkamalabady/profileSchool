@@ -17,16 +17,12 @@ class AdminController {
 
         $assignments = [];
         if (!$caller['is_superadmin']) {
-            $stmt = $db->prepare("
-                SELECT aa.level, aa.province_code, aa.region_code,
-                       zp.name AS province_name, zr.name AS region_name
-                FROM admin_assignments aa
-                LEFT JOIN zones zp ON zp.code = aa.province_code
-                LEFT JOIN zones zr ON zr.code = aa.region_code
-                WHERE aa.national_code = :nc
-            ");
-            $stmt->execute([':nc' => $caller['nc']]);
-            $assignments = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($caller['assignments'] as $a) {
+                $entry = $a;
+                $entry['province_name'] = '';
+                $entry['region_name'] = '';
+                $assignments[] = $entry;
+            }
         }
 
         jsonResponse([
@@ -517,7 +513,7 @@ class AdminController {
     // GET /Admin/GetRequestDetail?id=xxx
     public function getRequestDetail() {
         requireMethod('GET');
-        requireAnyAdmin();
+        $caller = requireAnyAdmin();
 
         $id = (int)($_GET['id'] ?? 0);
         if (!$id) errorResponse('شناسه درخواست الزامی است');
@@ -540,6 +536,28 @@ class AdminController {
         $stmt->execute([':id' => $id]);
         $row = $stmt->fetch();
         if (!$row) errorResponse('درخواست یافت نشد', 404);
+        if (!$caller['is_superadmin']) {
+            $authorized = false;
+            foreach ($caller['assignments'] as $a) {
+                if ($a['level'] === 'headquarter') {
+                    $authorized = true;
+                    break;
+                }
+                if ($a['level'] === 'province'
+                    && $a['province_code'] === ($row['requester_province'] ?? '')) {
+                    $authorized = true;
+                    break;
+                }
+                if ($a['level'] === 'region'
+                    && $a['province_code'] === ($row['requester_province'] ?? '')
+                    && $a['region_code'] === ($row['requester_region'] ?? '')) {
+                    $authorized = true;
+                    break;
+                }
+            }
+            if (!$authorized) errorResponse('دسترسی به درخواست مجاز نیست', 403);
+        }
+
         $row['requester_position'] = $row['requester_position_resolved'] ?? $row['requester_position'];
         $row['requester_province'] = $row['requester_province_name'];
         $row['requester_region']   = $row['requester_region_name'];
