@@ -5,7 +5,13 @@
  * ترجیحاً این سه ثابت را در config.php تعریف کنید تا اینجا override نشوند.
  * JWT_SECRET حتماً باید یک مقدار طولانی و تصادفی و مخفی باشد (نه مقدار پیش‌فرض زیر).
  */
-if (!defined('JWT_SECRET'))  define('JWT_SECRET', getenv('JWT_SECRET') ?: 'CHANGE_ME_TO_A_LONG_RANDOM_SECRET');
+if (!defined('JWT_SECRET')) {
+    $jwtSecret = getenv('JWT_SECRET');
+    if (!is_string($jwtSecret) || strlen($jwtSecret) < 32) {
+        throw new RuntimeException('JWT_SECRET must be configured with at least 32 random characters');
+    }
+    define('JWT_SECRET', $jwtSecret);
+}
 if (!defined('JWT_ISSUER'))  define('JWT_ISSUER', 'herasat-app');
 if (!defined('JWT_EXPIRE'))  define('JWT_EXPIRE', 60 * 60 * 8); // 8 ساعت، به ثانیه
 
