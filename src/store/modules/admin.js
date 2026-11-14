@@ -7,6 +7,8 @@ function authHeaders(rootState) {
   return token ? { Authorization: `Bearer ${token}` } : {}
 }
 
+let userRequestSequence = 0
+
 export default {
   namespaced: true,
   state: {
@@ -69,13 +71,27 @@ export default {
       } catch { commit('setError', 'خطا در دریافت درخواست‌ها') }
       finally  { commit('setLoading', false) }
     },
-    async fetchUsers({ commit, rootState }) {
+    async fetchUsers({ commit, rootState }, filters = {}) {
+      // Ignore outdated responses when the user changes search or area quickly.
+      const requestId = ++userRequestSequence
       commit('setLoading', true); commit('setError', null)
       try {
-        const r = await axios.get(`${apiHerasatUrl}/Admin/GetAllUsers`, { headers: authHeaders(rootState) })
-        commit('setUsers', r.data?.data ?? [])
-      } catch { commit('setError', 'خطا در دریافت کاربران') }
-      finally  { commit('setLoading', false) }
+        const r = await axios.get(`${apiHerasatUrl}/Admin/GetAllUsers`, {
+          headers: authHeaders(rootState),
+          params: {
+            limit: 1000,
+            search: filters.search || '',
+            role: filters.role || '',
+            province_code: filters.province_code || '',
+            region_code: filters.region_code || '',
+          },
+        })
+        if (requestId === userRequestSequence) commit('setUsers', r.data?.data ?? [])
+      } catch {
+        if (requestId === userRequestSequence) commit('setError', 'خطا در دریافت کاربران')
+      } finally {
+        if (requestId === userRequestSequence) commit('setLoading', false)
+      }
     },
     async fetchSystems({ commit, rootState }) {
       commit('setLoading', true); commit('setError', null)
