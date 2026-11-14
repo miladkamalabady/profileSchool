@@ -51,6 +51,7 @@ try {
         case '/System/GetProjectManager': $system->getProjectManager(); break;
         case '/System/AdminGetAll':       $system->adminGetAll();       break;
         case '/System/AdminAdd':          $system->adminAdd();          break;
+        case '/System/AdminUpdate':       $system->adminUpdate();       break;
         case '/System/AdminDelete':       $system->adminDelete();       break;
         case '/System/AdminToggle':       $system->adminToggle();       break;
 
@@ -99,7 +100,9 @@ try {
     }
 
 } catch (PDOException $e) {
-    errorResponse('خطای پایگاه داده: ' . $e->getMessage(), 500);
+    error_log('Database error: ' . $e->getMessage());
+    errorResponse('خطای داخلی سرور', 500);
 } catch (Throwable $e) {
-    errorResponse('خطای سرور: ' . $e->getMessage(), 500);
+    error_log('Unhandled error: ' . $e->getMessage());
+    errorResponse('خطای داخلی سرور', 500);
 }
