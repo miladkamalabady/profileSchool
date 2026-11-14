@@ -492,7 +492,7 @@
 
           </div>
 
-          <!-- ── مدیر پروژه: فقط سوپر ادمین و ادمین ستاد ── -->
+          <!-- ── مدیر پروژه: دسترسی بر اساس محدوده ادمین ── -->
 
           <div v-if="canManagePM" class="um-section">
 
@@ -1272,6 +1272,17 @@ export default {
 
     },
 
+    // An administrator assigned only to a region can manage only that region;
+    // province/HQ/super admins keep their wider scopes.
+    limitRegionsToAdminScope(regions, provinceCode) {
+      if (this.isSuperAdmin || this.hasHQAdminRole
+          || this.myProvinceAssignments.some(a => a.province_code === provinceCode)) return regions
+      const allowed = new Set(this.myRegionAssignments
+        .filter(a => a.province_code === provinceCode)
+        .map(a => a.region_code))
+      return regions.filter(r => allowed.has(r.code))
+    },
+
     // ── مدیر پروژه ──
 
     openAddPM() {
@@ -1308,7 +1319,10 @@ export default {
 
       this.pmRegionsLoading = true
 
-      try { this.pmRegions = await this.$store.dispatch('admin/fetchRegions', this.newPM.province_code) }
+      try {
+        const regions = await this.$store.dispatch('admin/fetchRegions', this.newPM.province_code)
+        this.pmRegions = this.limitRegionsToAdminScope(regions, this.newPM.province_code)
+      }
 
       finally { this.pmRegionsLoading = false }
 
@@ -1454,7 +1468,10 @@ export default {
 
       this.soRegionsLoading = true
 
-      try { this.soRegions = await this.$store.dispatch('admin/fetchRegions', this.newSO.province_code) }
+      try {
+        const regions = await this.$store.dispatch('admin/fetchRegions', this.newSO.province_code)
+        this.soRegions = this.limitRegionsToAdminScope(regions, this.newSO.province_code)
+      }
 
       finally { this.soRegionsLoading = false }
 
