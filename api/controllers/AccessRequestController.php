@@ -294,13 +294,13 @@ class AccessRequestController {
             $region = trim($req['requester_region'] ?? '');
 
             $candidates = [];
-            if ($zone === 'region') {
+            if ($zone === 'headquarter') {
+                $candidates[] = ['headquarter', '', ''];
+            } elseif ($zone === 'province' && $province !== '') {
+                $candidates[] = ['province', $province, ''];
+            } elseif ($zone === 'region' && $province !== '' && $region !== '') {
                 $candidates[] = ['region', $province, $region];
-                $candidates[] = ['province', $province, ''];
-            } elseif ($zone === 'province') {
-                $candidates[] = ['province', $province, ''];
             }
-            $candidates[] = ['headquarter', '', ''];
 
             $stmt = $db->prepare("
                 SELECT sm.national_code,
@@ -343,8 +343,9 @@ class AccessRequestController {
                 FROM security_officers so
                 LEFT JOIN users u ON u.national_code = so.national_code
                 WHERE so.zone_type = :zone
-                  AND (so.province = '' OR so.province = :prov)
-                  AND (so.region = '' OR so.region = :reg)
+                  AND ((so.zone_type = 'headquarter' AND so.province = '' AND so.region = '')
+                    OR (so.zone_type = 'province' AND so.province = :prov AND so.region = '')
+                    OR (so.zone_type = 'region' AND so.province = :prov AND so.region = :reg))
                 ORDER BY (so.province <> '') DESC, (so.region <> '') DESC
                 LIMIT 1
             ");
