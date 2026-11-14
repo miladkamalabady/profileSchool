@@ -518,23 +518,53 @@ class AdminController {
     // گزینه‌های فیلتر سامانه و نقش برای کارتابل گزارش‌ها
     public function getRequestFilterOptions() {
         requireMethod('GET');
-        requireAnyAdmin();
+        $caller = requireAnyAdmin();
         $db = getDB();
 
-        $systems = $db->query("
+        $scope = '1=1';
+        $params = [];
+        if (!$caller['is_superadmin']) {
+            $conditions = [];
+            foreach ($caller['assignments'] as $i => $a) {
+                if ($a['level'] === 'headquarter') {
+                    $conditions = ['1=1'];
+                    $params = [];
+                    break;
+                }
+                if ($a['level'] === 'province') {
+                    $key = ':pv' . $i;
+                    $conditions[] = 'ar.requester_province = ' . $key;
+                    $params[$key] = $a['province_code'];
+                } elseif ($a['level'] === 'region') {
+                    $p = ':rp' . $i;
+                    $g = ':rg' . $i;
+                    $conditions[] = '(ar.requester_province = ' . $p . ' AND ar.requester_region = ' . $g . ')';
+                    $params[$p] = $a['province_code'];
+                    $params[$g] = $a['region_code'];
+                }
+            }
+            $scope = $conditions ? '(' . implode(' OR ', $conditions) . ')' : '0=1';
+        }
+
+        $stmt = $db->prepare("
             SELECT DISTINCT s.code, s.name
             FROM access_requests ar
-            LEFT JOIN systems s ON s.code = ar.system_code
-            WHERE s.code IS NOT NULL
+            JOIN systems s ON s.code = ar.system_code
+            WHERE $scope
             ORDER BY s.name
-        ")->fetchAll(PDO::FETCH_ASSOC);
+        ");
+        $stmt->execute($params);
+        $systems = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-        $roles = $db->query("
-            SELECT DISTINCT access_role FROM access_requests
-            WHERE access_role IS NOT NULL AND access_role <> ''
-            ORDER BY access_role
-        ")->fetchAll(PDO::FETCH_COLUMN);
-
+        $stmt = $db->prepare("
+            SELECT DISTINCT ar.access_role
+            FROM access_requests ar
+            WHERE $scope
+              AND ar.access_role IS NOT NULL AND ar.access_role <> ''
+            ORDER BY ar.access_role
+        ");
+        $stmt->execute($params);
+        $roles = $stmt->fetchAll(PDO::FETCH_COLUMN);
         jsonResponse(['status' => true, 'systems' => $systems, 'roles' => $roles]);
     }
 
