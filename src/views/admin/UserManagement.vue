@@ -55,7 +55,7 @@
                      placeholder="کد ملی ۱۰ رقمی کاربر" aria-label="کد ملی کاربر"
                      @input="clearAdminLookup" @keyup.enter="findAdminUser" />
               <button class="um-btn um-btn-primary um-btn-sm" type="button"
-                      :disabled="findingAdminUser || !/^\\d{10}$/.test(adminLookupCode)"
+                      :disabled="findingAdminUser || !/^\d{10}$/.test(adminLookupCode)"
                       @click="findAdminUser">
                 {{ findingAdminUser ? 'در حال جستجو...' : 'جستجوی کاربر' }}
               </button>
@@ -130,7 +130,7 @@
                      placeholder="کد ملی ۱۰ رقمی کاربر" aria-label="کد ملی کاربر"
                      @input="clearAdminLookup" @keyup.enter="findAdminUser" />
               <button class="um-btn um-btn-primary um-btn-sm" type="button"
-                      :disabled="findingAdminUser || !/^\\d{10}$/.test(adminLookupCode)"
+                      :disabled="findingAdminUser || !/^\d{10}$/.test(adminLookupCode)"
                       @click="findAdminUser">
                 {{ findingAdminUser ? 'در حال جستجو...' : 'جستجوی کاربر' }}
               </button>
@@ -213,7 +213,7 @@
                      placeholder="کد ملی ۱۰ رقمی کاربر" aria-label="کد ملی کاربر"
                      @input="clearAdminLookup" @keyup.enter="findAdminUser" />
               <button class="um-btn um-btn-primary um-btn-sm" type="button"
-                      :disabled="findingAdminUser || !/^\\d{10}$/.test(adminLookupCode)"
+                      :disabled="findingAdminUser || !/^\d{10}$/.test(adminLookupCode)"
                       @click="findAdminUser">
                 {{ findingAdminUser ? 'در حال جستجو...' : 'جستجوی کاربر' }}
               </button>
@@ -1131,7 +1131,7 @@ export default {
       const code = this.adminLookupCode.trim()
       this.foundAdminUser = null
       this.adminLookupError = ''
-      if (!/^\\d{10}$/.test(code)) {
+      if (!/^\d{10}$/.test(code)) {
         this.adminLookupError = 'کد ملی باید ۱۰ رقم باشد'
         return
       }
