@@ -146,9 +146,27 @@ class AdminController {
         if (!callerCanAssignAdmin($caller, $level, $prov, $reg))      errorResponse('مجاز به تخصیص این سطح نیستید', 403);
 
         $db = getDB();
-        $u  = $db->prepare("SELECT national_code FROM users WHERE national_code = :nc LIMIT 1");
+        $u  = $db->prepare("SELECT national_code, province_code, region_code FROM users WHERE national_code = :nc LIMIT 1");
         $u->execute([':nc' => $nc]);
-        if (!$u->fetch()) errorResponse('کاربر یافت نشد', 404);
+        $targetUser = $u->fetch(PDO::FETCH_ASSOC);
+        if (!$targetUser) errorResponse('کاربر یافت نشد', 404);
+
+        // Match the lookup's scope check, including direct API requests.
+        if (!$caller['is_superadmin']) {
+            $targetAllowed = false;
+            foreach ($caller['assignments'] as $a) {
+                if ($a['level'] === 'headquarter'
+                    || ($a['level'] === 'province'
+                        && $a['province_code'] === $targetUser['province_code'])
+                    || ($a['level'] === 'region'
+                        && $a['province_code'] === $targetUser['province_code']
+                        && $a['region_code'] === $targetUser['region_code'])) {
+                    $targetAllowed = true;
+                    break;
+                }
+            }
+            if (!$targetAllowed) errorResponse('کاربر در حوزه دسترسی شما نیست', 403);
+        }
 
         $chk = $db->prepare("SELECT id FROM admin_assignments WHERE national_code=:nc AND level=:level AND province_code=:prov AND region_code=:reg LIMIT 1");
         $chk->execute([':nc' => $nc, ':level' => $level, ':prov' => $prov, ':reg' => $reg]);
