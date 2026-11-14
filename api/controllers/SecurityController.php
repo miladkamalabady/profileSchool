@@ -11,6 +11,7 @@ class SecurityController {
      */
     public function getOfficer() {
         requireMethod('GET');
+        requireAuth();
 
         $zone = trim(getQueryParam('zone', ''));
         $allowed = ['region', 'province', 'headquarter'];
@@ -53,6 +54,10 @@ class SecurityController {
      */
     public function setOfficer() {
         requireMethod('POST');
+        requireAdmin();
+        // Legacy endpoint cannot represent province/region scope reliably.
+        // Use /Admin/SetSecurityOfficer which validates assigned admin scope.
+        errorResponse('از مسیر مدیریت حراست استفاده کنید', 410);
 
         $body     = getRequestBody();
         $zone     = trim($body['zone_type']     ?? '');
