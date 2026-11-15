@@ -366,7 +366,11 @@ export default {
       systemOptions: [],
       roleOptions: [],
 
-      statuses: Object.entries(STATUS_MAP).map(([v, { l }]) => ({ v, l })),
+      statuses: [
+        ...Object.entries(STATUS_MAP).map(([v, { l }]) => ({ v, l })),
+        { v: 'pending_supervisor', l: 'در انتظار تأیید مقام مستقیم' },
+        { v: 'pending_project_manager', l: 'در انتظار تأیید مدیر پروژه' },
+      ],
       JALALI_MONTHS,
 
       // مودال جزییات
