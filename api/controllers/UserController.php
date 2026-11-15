@@ -92,6 +92,11 @@ class UserController {
         $firstName     = trim($data['firstName']         ?? '');
         $lastName      = trim($data['lastName']          ?? '');
         $position      = trim($data['orgPositionDesc']   ?? '');
+        // Trusted SSO fields only. Verify these keys with actual provider payload.
+        $orgPositionCode = trim((string)($data['orgPositionCode'] ?? $data['orgPositionId'] ?? ''));
+        $schoolCode = trim((string)($data['schoolCode'] ?? $data['schoolId'] ?? ''));
+        $unitType = trim((string)($data['orgUnitType'] ?? $data['organizationType'] ?? ''));
+        $isSchoolStaff = $schoolCode !== '' || in_array(strtolower($unitType), ['school', 'مدرسه'], true);
         $personnelCode = (string)($data['personnelCode'] ?? '');
         $mobile        = trim($data['mobile']            ?? '');
         $regionId      = (string)($data['regionId']      ?? '');
@@ -114,13 +119,15 @@ class UserController {
             $db->prepare("
                 UPDATE users SET
                     first_name = :fn, last_name = :ln, position = :pos,
+                    org_position_code = :org_post, is_school_staff = :is_school,
                     personnel_code = :pc, mobile = :mob,
                     province_code = :pcode, region_code = :rcode,
                     token = :token, last_login = NOW()
                 WHERE national_code = :nc
             ")->execute([
                 ':fn'    => $firstName,    ':ln'    => $lastName,
-                ':pos'   => $position,     ':pc'    => $personnelCode,
+                ':pos'   => $position,     ':org_post' => $orgPositionCode,
+                ':is_school' => (int)$isSchoolStaff, ':pc' => $personnelCode,
                 ':mob'   => $mobile,       ':pcode' => $provinceCode,
                 ':rcode' => $regionCode,   ':token' => $token,
                 ':nc'    => $nationalCode,
@@ -130,13 +137,14 @@ class UserController {
         } else {
             $db->prepare("
                 INSERT INTO users
-                    (national_code, first_name, last_name, position, personnel_code,
+                    (national_code, first_name, last_name, position, org_position_code, is_school_staff, personnel_code,
                      mobile, province_code, region_code, token, last_login)
                 VALUES
-                    (:nc, :fn, :ln, :pos, :pc, :mob, :pcode, :rcode, :token, NOW())
+                    (:nc, :fn, :ln, :pos, :org_post, :is_school, :pc, :mob, :pcode, :rcode, :token, NOW())
             ")->execute([
                 ':nc'    => $nationalCode, ':fn'    => $firstName,
                 ':ln'    => $lastName,     ':pos'   => $position,
+                ':org_post' => $orgPositionCode, ':is_school' => (int)$isSchoolStaff,
                 ':pc'    => $personnelCode,':mob'   => $mobile,
                 ':pcode' => $provinceCode, ':rcode' => $regionCode,
                 ':token' => $token,
@@ -165,6 +173,8 @@ class UserController {
                 'last_name'      => $lastName,
                 'full_name'      => trim($firstName . ' ' . $lastName),
                 'position'       => $position,
+                'org_position_code' => $orgPositionCode,
+                'is_school_staff' => $isSchoolStaff,
                 'personnel_code' => $personnelCode,
                 'mobile'         => $mobile,
                 'province_code'  => $provinceCode,
@@ -205,6 +215,8 @@ class UserController {
                 'last_name'      => $user['last_name'],
                 'full_name'      => $user['first_name'] . ' ' . $user['last_name'],
                 'position'       => $user['position'],
+                'org_position_code' => $user['org_position_code'] ?? '',
+                'is_school_staff' => (bool)($user['is_school_staff'] ?? false),
                 'personnel_code' => $user['personnel_code'],
                 'province_code'  => $provinceCode,
                 'region_code'    => $regionCode,
