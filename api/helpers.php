@@ -198,8 +198,8 @@ function getAllowedRequestZones(array $user): array {
     // HQ region codes used by the organization can be configured centrally;
     // 1000 and zero/blank represent HQ in the default geographic code scheme.
     $hqCodes = array_filter(array_map('trim', explode(',', (string)(getenv('HQ_REGION_CODES') ?: '1000,0000,0'))));
-    if (($region === '' && $province === '')
-        || in_array($region, $hqCodes, true)) {
+    if (in_array($region, $hqCodes, true)
+        && ($province === $region || $province === '' || preg_match('/^0+$/', $province))) {
         return ['headquarter', 'province', 'region'];
     }
     if ($province === '' || !preg_match('/^[0-9]+$/', $region)) return [];
