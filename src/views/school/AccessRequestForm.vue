@@ -456,6 +456,8 @@ export default {
         nationalCode:  u.nationalCode  || u.national_code  || u.national_id || '',
         personnelCode: u.personnelCode || u.personnel_code              || '',
         position:      u.position      || u.post                        || '',
+        orgPositionCode: String(u.orgPositionCode || u.org_position_code || ''),
+        isSchoolStaff: !!(u.isSchoolStaff || u.is_school_staff),
         provinceCode:  u.provinceCode  || u.province_code               || '',
         regionCode:    u.regionCode    || u.region_code                 || '',
         provinceName:  u.provinceName  || u.province_name               || '',
@@ -476,6 +478,10 @@ export default {
         && reg.slice(0, -2) === prov.slice(0, -2)
         && !reg.endsWith('00')) return ['region']
       return []
+    },
+    canSchoolStaffRequest() {
+      return !this.requester.isSchoolStaff ||
+        ['13947', '13946', '13948', '1527', '1509'].includes(this.requester.orgPositionCode)
     },
     requesterLocationParts() {
       return [this.requester.provinceName, this.requester.regionName].filter(Boolean)
@@ -508,7 +514,7 @@ export default {
       return normalizeNationalCode(this.managernational_id || this.managerNcInput)
     },
     isFormValid() {
-      return this.currentEmptyField === null
+      return this.currentEmptyField === null && this.canSchoolStaffRequest
     },
   },
   async mounted() {
@@ -573,6 +579,8 @@ export default {
             provinceName:  u.province_name  || this.currentUser.provinceName || '',
             regionName:    u.region_name    || this.currentUser.regionName   || '',
             unitDes:       u.unit_des       || this.currentUser.unitDes      || '',
+            orgPositionCode: u.org_position_code || '',
+            isSchoolStaff: !!u.is_school_staff,
           }
           this.$store.commit('setUser', updated)
         }
@@ -795,6 +803,11 @@ async confirmManagerNc() {
 },
 
     async submitForm() {
+      if (!this.canSchoolStaffRequest) {
+        this.resultSuccess = false
+        this.resultMessage = 'در سطح مدرسه تنها پست‌های سازمانی مدیر مدرسه مجاز به ثبت درخواست هستند.'
+        return
+      }
       if (!this.isFormValid) return
       this.submitting = true
       this.resultMessage = ''
