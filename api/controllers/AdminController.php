@@ -419,6 +419,10 @@ class AdminController {
             $conds[] = "ar.status = 'pending' AND ar.current_step = 0";
         } elseif ($status === 'pending_project_manager') {
             $conds[] = "ar.status = 'pending' AND ar.current_step = 1";
+        } elseif ($status === 'approved_supervisor') {
+            $conds[] = "ar.current_step >= 1";
+        } elseif ($status === 'approved_project_manager') {
+            $conds[] = "ar.current_step >= 2";
         } elseif ($status !== '') {
             if (!in_array($status, ['pending', 'approved', 'rejected', 'returned', 'cancelled'], true)) {
                 errorResponse('وضعیت نامعتبر است');
