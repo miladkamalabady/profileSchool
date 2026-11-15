@@ -71,6 +71,9 @@ class AccessRequestSubmitController {
             }
         }
 
+        // Server-side zone restriction; ignore location fields sent by clients.
+        requireAllowedRequestZone($user, trim((string)$b['access_zone']));
+
         if ((int)($b['manager_is_manual'] ?? 0) === 1) {
             if (empty(trim($b['automation_letter_number'] ?? ''))) {
                 errorResponse('شماره نامه اتوماسیون الزامی است');
@@ -145,8 +148,8 @@ class AccessRequestSubmitController {
             ':rfn'   => trim($b['requester_full_name']      ?? '') ?: trim(($user['first_name'] ?? '') . ' ' . ($user['last_name'] ?? '')),
             ':rpc'   => $requesterPersonnelCode,
             ':rpos'  => trim($b['requester_position']       ?? '') ?: ($user['position']      ?? ''),
-            ':rprov' => trim($b['requester_province']       ?? '') ?: ($user['province_code'] ?? ''),
-            ':rreg'  => trim($b['requester_region']         ?? '') ?: ($user['region_code']   ?? ''),
+            ':rprov' => $user['province_code'] ?? '',
+            ':rreg'  => $user['region_code'] ?? '',
             ':runit' => $requesterUnitDes,
             ':rmob'  => trim($b['requester_mobile']         ?? '') ?: ($user['mobile']        ?? ''),
             ':mnc'   => trim($b['manager_national_code']    ?? ''),
