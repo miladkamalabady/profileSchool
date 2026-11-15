@@ -190,6 +190,31 @@ function requireAnyAdmin(): array {
     return ['nc' => $nc, 'is_superadmin' => false, 'assignments' => $assignments];
 }
 
+// The requester's organizational scope comes from SSO-synchronized user
+// location, never from editable request body fields.
+function getAllowedRequestZones(array $user): array {
+    $province = trim((string)($user['province_code'] ?? ''));
+    $region = trim((string)($user['region_code'] ?? ''));
+    // HQ has no provincial/region identifier.
+    if ($region === '' || $region === '0' || preg_match('/^0+$/', $region)) {
+        return ($province === '' || preg_match('/^0+$/', $province))
+            ? ['headquarter', 'province', 'region'] : [];
+    }
+    if ($province === '' || !preg_match('/^[0-9]+$/', $region)) return [];
+    if ($region === $province) return ['province', 'region'];
+    // Region codes must be inside the user's current province.
+    if (strlen($province) >= 3
+        && substr($region, 0, -2) === substr($province, 0, -2)
+        && substr($region, -2) !== '00') return ['region'];
+    return [];
+}
+
+function requireAllowedRequestZone(array $user, string $zone): void {
+    if (!in_array($zone, getAllowedRequestZones($user), true)) {
+        errorResponse('امکان درخواست دسترسی در سطح بالاتر از حوزه سازمانی شما وجود ندارد', 403);
+    }
+}
+
 // Regional administrators are project managers for every system in their own
 // exact region. This permission is derived from current trusted assignments,
 // not copied into system_managers (which would leave stale grants on revocation).
