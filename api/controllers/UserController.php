@@ -111,7 +111,7 @@ class UserController {
         $token = generateJWT(['national_code' => $nationalCode]);
         $db    = getDB();
 
-        $stmt = $db->prepare("SELECT id, is_admin FROM users WHERE national_code = :nc LIMIT 1");
+        $stmt = $db->prepare("SELECT id, is_admin, org_position_code FROM users WHERE national_code = :nc LIMIT 1");
         $stmt->execute([':nc' => $nationalCode]);
         $existing = $stmt->fetch();
 
@@ -119,7 +119,8 @@ class UserController {
             $db->prepare("
                 UPDATE users SET
                     first_name = :fn, last_name = :ln, position = :pos,
-                    org_position_code = :org_post, is_school_staff = :is_school,
+                    org_position_code = COALESCE(NULLIF(:org_post, ''), org_position_code),
+                    is_school_staff = :is_school,
                     personnel_code = :pc, mobile = :mob,
                     province_code = :pcode, region_code = :rcode,
                     token = :token, last_login = NOW()
@@ -151,6 +152,11 @@ class UserController {
             ]);
             $userId  = (int)$db->lastInsertId();
             $isAdmin = false;
+        }
+
+        // Preserve the existing DB code when the SSO response has no post ID.
+        if ($orgPositionCode === '' && $existing) {
+            $orgPositionCode = (string)($existing['org_position_code'] ?? '');
         }
 
         $isAnyAdmin = $isAdmin || count(getAdminAssignmentsForUser([
