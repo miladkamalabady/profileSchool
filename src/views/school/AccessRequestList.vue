@@ -43,7 +43,11 @@
         <div class="hs-tabs">
           <button :class="['hs-tab', { active: activeTab === 'mine' }]" @click="activeTab = 'mine'">
             درخواست‌های من
-            <span class="hs-badge">{{ myRequests.length }}</span>
+            <span class="hs-badge">{{ pendingMine.length }}</span>
+          </button>
+          <button :class="['hs-tab', { active: activeTab === 'completed' }]" @click="activeTab = 'completed'">
+            بایگانی درخواست‌های من
+            <span class="hs-badge">{{ completedMine.length }}</span>
           </button>
           <button :class="['hs-tab', { active: activeTab === 'inbox' }]" @click="activeTab = 'inbox'">
             کارتابل
@@ -68,7 +72,7 @@
 
         <!-- درخواست‌های من -->
         <div v-else-if="activeTab === 'mine'" class="hs-tab-body">
-          <div v-if="myRequests.length === 0" class="hs-state">
+          <div v-if="pendingMine.length === 0" class="hs-state">
             <div class="hs-empty-icon">📭</div>
             <p>درخواستی ثبت نشده است.</p>
           </div>
@@ -85,12 +89,37 @@
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="req in myRequests" :key="req.id">
+                <tr v-for="req in pendingMine" :key="req.id">
                   <td><span class="hs-num">{{ req.letterNumber || req.id }}</span></td>
                   <td>{{ req.systemTitle }}</td>
                   <td><span class="hs-zone-tag">{{ zoneLabel(req.accessZone) }}</span></td>
                   <td class="hs-date">{{ req.date }}</td>
                   <td class="hs-wizard-td"><mini-wizard :req="req" /></td>
+                  <td><button class="hs-view-btn" @click="viewRequest(req.id)">مشاهده</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- درخواست‌های نهایی خود کاربر؛ مستقل از آرشیو اقدامات تأییدکنندگان -->
+        <div v-else-if="activeTab === 'completed'" class="hs-tab-body">
+          <div v-if="completedMine.length === 0" class="hs-state">
+            <div class="hs-empty-icon">🗄</div>
+            <p>درخواست تأیید نهایی یا ردشده‌ای ندارید.</p>
+          </div>
+          <div v-else class="hs-table-wrap">
+            <table class="hs-table">
+              <thead><tr>
+                <th>شماره</th><th>عنوان سامانه</th><th>حوزه</th><th>تاریخ</th><th>وضعیت نهایی</th><th>عملیات</th>
+              </tr></thead>
+              <tbody>
+                <tr v-for="req in completedMine" :key="req.id">
+                  <td><span class="hs-num">{{ req.letterNumber || req.id }}</span></td>
+                  <td>{{ req.systemTitle }}</td>
+                  <td><span class="hs-zone-tag">{{ zoneLabel(req.accessZone) }}</span></td>
+                  <td class="hs-date">{{ req.date }}</td>
+                  <td><span :class="['hs-status-chip', req.status]">{{ statusLabel(req.status) }}</span></td>
                   <td><button class="hs-view-btn" @click="viewRequest(req.id)">مشاهده</button></td>
                 </tr>
               </tbody>
@@ -203,6 +232,12 @@ export default {
       const name = this.currentUser?.fullName || ''
       const parts = name.trim().split(' ')
       return parts.length >= 2 ? parts[0][0] + parts[1][0] : name.slice(0, 2)
+    },
+    pendingMine() {
+      return this.myRequests.filter(r => !['approved', 'rejected'].includes(r.status))
+    },
+    completedMine() {
+      return this.myRequests.filter(r => ['approved', 'rejected'].includes(r.status))
     },
     pendingInbox() {
       return this.inboxRequests.filter(r => r.status === 'pending')
