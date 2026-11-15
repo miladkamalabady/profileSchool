@@ -471,7 +471,8 @@ export default {
       if (Array.isArray(this.requester.allowedZones)) return this.requester.allowedZones
       const prov = String(this.requester.provinceCode || '')
       const reg = String(this.requester.regionCode || '')
-      if ((!reg && !prov) || ['1000', '0000', '0'].includes(reg)) {
+      if (['1000', '0000', '0'].includes(reg) &&
+          (prov === reg || !prov || /^0+$/.test(prov))) {
         return ['headquarter', 'province', 'region']
       }
       if (!prov || !/^\d+$/.test(reg)) return []
