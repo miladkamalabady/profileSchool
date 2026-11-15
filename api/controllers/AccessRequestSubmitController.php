@@ -71,6 +71,14 @@ class AccessRequestSubmitController {
             }
         }
 
+        // Only these trusted SSO organizational post codes may submit
+        // requests when the requester is identified as school staff.
+        $schoolManagerPosts = ['13947', '13946', '13948', '1527', '1509'];
+        if ((int)($user['is_school_staff'] ?? 0) === 1
+            && !in_array((string)($user['org_position_code'] ?? ''), $schoolManagerPosts, true)) {
+            errorResponse('ثبت درخواست در سطح مدرسه فقط برای پست‌های سازمانی مدیر مدرسه مجاز است', 403);
+        }
+
         // Server-side zone restriction; ignore location fields sent by clients.
         requireAllowedRequestZone($user, trim((string)$b['access_zone']));
 
