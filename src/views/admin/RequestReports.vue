@@ -368,6 +368,8 @@ export default {
 
       statuses: [
         ...Object.entries(STATUS_MAP).map(([v, { l }]) => ({ v, l })),
+        { v: 'approved_supervisor', l: 'تأیید مقام مستقیم انجام شده' },
+        { v: 'approved_project_manager', l: 'تأیید مدیر پروژه انجام شده' },
         { v: 'pending_supervisor', l: 'در انتظار تأیید مقام مستقیم' },
         { v: 'pending_project_manager', l: 'در انتظار تأیید مدیر پروژه' },
       ],
