@@ -195,10 +195,12 @@ function requireAnyAdmin(): array {
 function getAllowedRequestZones(array $user): array {
     $province = trim((string)($user['province_code'] ?? ''));
     $region = trim((string)($user['region_code'] ?? ''));
-    // HQ has no provincial/region identifier.
-    if ($region === '' || $region === '0' || preg_match('/^0+$/', $region)) {
-        return ($province === '' || preg_match('/^0+$/', $province))
-            ? ['headquarter', 'province', 'region'] : [];
+    // HQ region codes used by the organization can be configured centrally;
+    // 1000 and zero/blank represent HQ in the default geographic code scheme.
+    $hqCodes = array_filter(array_map('trim', explode(',', (string)(getenv('HQ_REGION_CODES') ?: '1000,0000,0'))));
+    if (($region === '' && $province === '')
+        || in_array($region, $hqCodes, true)) {
+        return ['headquarter', 'province', 'region'];
     }
     if ($province === '' || !preg_match('/^[0-9]+$/', $region)) return [];
     if ($region === $province) return ['province', 'region'];
