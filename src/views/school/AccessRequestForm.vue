@@ -469,7 +469,7 @@ export default {
     allowedRequestZones() {
       const prov = String(this.requester.provinceCode || '')
       const reg = String(this.requester.regionCode || '')
-      if ((!reg || /^0+$/.test(reg)) && (!prov || /^0+$/.test(prov))) {
+      if ((!reg && !prov) || ['1000', '0000', '0'].includes(reg)) {
         return ['headquarter', 'province', 'region']
       }
       if (!prov || !/^\d+$/.test(reg)) return []
