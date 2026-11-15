@@ -66,9 +66,9 @@
       <div class="form-row-border">
         <div :class="['form-cell border-start', { 'needs-fill': currentEmptyField === 'accessZone' }]">
           <span class="cell-label">حوزه دسترسی:</span>
-          <label class="radio-label"><input type="radio" v-model="form.accessZone" value="headquarter" /> ستاد</label>
-          <label class="radio-label"><input type="radio" v-model="form.accessZone" value="province" /> استان</label>
-          <label class="radio-label"><input type="radio" v-model="form.accessZone" value="region" /> منطقه</label>
+          <label v-if="allowedRequestZones.includes('headquarter')" class="radio-label"><input type="radio" v-model="form.accessZone" value="headquarter" /> ستاد</label>
+          <label v-if="allowedRequestZones.includes('province')" class="radio-label"><input type="radio" v-model="form.accessZone" value="province" /> استان</label>
+          <label v-if="allowedRequestZones.includes('region')" class="radio-label"><input type="radio" v-model="form.accessZone" value="region" /> منطقه</label>
         </div>
         <div :class="['form-cell border-start', { 'needs-fill': currentEmptyField === 'accessLevel' }]">
           <span class="cell-label">سطح دسترسی:</span>
@@ -464,6 +464,19 @@ export default {
         unitDes:       u.unitDes       || u.unit_des                    || '',
       }
     },
+    allowedRequestZones() {
+      const prov = String(this.requester.provinceCode || '')
+      const reg = String(this.requester.regionCode || '')
+      if ((!reg || /^0+$/.test(reg)) && (!prov || /^0+$/.test(prov))) {
+        return ['headquarter', 'province', 'region']
+      }
+      if (!prov || !/^\d+$/.test(reg)) return []
+      if (reg === prov) return ['province', 'region']
+      if (prov.length >= 3
+        && reg.slice(0, -2) === prov.slice(0, -2)
+        && !reg.endsWith('00')) return ['region']
+      return []
+    },
     requesterLocationParts() {
       return [this.requester.provinceName, this.requester.regionName].filter(Boolean)
     },
@@ -480,7 +493,7 @@ export default {
     currentEmptyField() {
       if (!this.form.subject)              return 'subject'
       if (!this.form.classificationLevel)  return 'classificationLevel'
-      if (!this.form.accessZone)           return 'accessZone'
+      if (!this.form.accessZone || !this.allowedRequestZones.includes(this.form.accessZone)) return 'accessZone'
       if (!this.form.accessLevel)          return 'accessLevel'
       if (!this.form.systemCode)           return 'systemCode'
       if (!this.form.accessRole)           return 'accessRole'
@@ -526,6 +539,13 @@ export default {
           this.form.accessRole  = ''
           this.roles = []
         }
+      }
+    },
+    allowedRequestZones(zones) {
+      if (this.form.accessZone && !zones.includes(this.form.accessZone)) {
+        this.form.accessZone = ''
+        this.form.accessRole = ''
+        this.roles = []
       }
     },
     'form.accessZone'(newVal, oldVal) {
@@ -588,7 +608,11 @@ export default {
       try {
         const params = { system_code: this.form.systemCode }
         if (this.form.accessZone) params.access_zone = this.form.accessZone
-        const res = await axios.get(`${apiHerasatUrl}/System/GetRoles`, { params })
+        const token = this.currentUser?.token
+        const res = await axios.get(`${apiHerasatUrl}/System/GetRoles`, {
+          params,
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        })
         if (res.data?.status) this.roles = res.data.data
       } catch {
         this.roles = []
