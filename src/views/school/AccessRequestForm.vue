@@ -460,6 +460,7 @@ export default {
         isSchoolStaff: !!(u.isSchoolStaff || u.is_school_staff),
         provinceCode:  u.provinceCode  || u.province_code               || '',
         regionCode:    u.regionCode    || u.region_code                 || '',
+        allowedZones:  u.allowedRequestZones || u.allowed_request_zones || null,
         provinceName:  u.provinceName  || u.province_name               || '',
         regionName:    u.regionName    || u.region_name                 || '',
         mobile:        u.mobile        || u.Mobile                      || '',
@@ -467,6 +468,7 @@ export default {
       }
     },
     allowedRequestZones() {
+      if (Array.isArray(this.requester.allowedZones)) return this.requester.allowedZones
       const prov = String(this.requester.provinceCode || '')
       const reg = String(this.requester.regionCode || '')
       if ((!reg && !prov) || ['1000', '0000', '0'].includes(reg)) {
@@ -581,6 +583,7 @@ export default {
             unitDes:       u.unit_des       || this.currentUser.unitDes      || '',
             orgPositionCode: u.org_position_code || '',
             isSchoolStaff: !!u.is_school_staff,
+            allowedRequestZones: u.allowed_request_zones || [],
           }
           this.$store.commit('setUser', updated)
         }
