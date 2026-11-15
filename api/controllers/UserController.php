@@ -179,6 +179,9 @@ class UserController {
                 'mobile'         => $mobile,
                 'province_code'  => $provinceCode,
                 'region_code'    => $regionCode,
+                'allowed_request_zones' => getAllowedRequestZones([
+                    'province_code' => $provinceCode, 'region_code' => $regionCode,
+                ]),
                 'province_name'  => $provinceName,
                 'region_name'    => $regionName,
                 'is_admin'       => $isAdmin,
@@ -220,6 +223,7 @@ class UserController {
                 'personnel_code' => $user['personnel_code'],
                 'province_code'  => $provinceCode,
                 'region_code'    => $regionCode,
+                'allowed_request_zones' => getAllowedRequestZones($user),
                 'province_name'  => $this->getZoneName($db, $provinceCode),
                 'region_name'    => $this->getZoneName($db, $regionCode),
                 'mobile'         => $user['mobile'],
