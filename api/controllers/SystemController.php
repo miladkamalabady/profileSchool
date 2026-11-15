@@ -32,7 +32,15 @@ class SystemController {
         if (!$systemCode)
             errorResponse('کد سامانه الزامی است');
 
-        $zone    = trim(getQueryParam('access_zone', ''));
+        $user = requireAuth();
+        $zone = trim((string)getQueryParam('access_zone', ''));
+        // Do not let callers obtain role options from a higher organizational level.
+        if ($zone === '') {
+            $allowed = getAllowedRequestZones($user);
+            $zone = $allowed[0] ?? '';
+            if ($zone === '') errorResponse('سطح سازمانی شما قابل تشخیص نیست', 403);
+        }
+        requireAllowedRequestZone($user, $zone);
         $zoneMap = ['headquarter' => 1, 'province' => 2, 'region' => 3];
 
         if ($zone && isset($zoneMap[$zone])) {
