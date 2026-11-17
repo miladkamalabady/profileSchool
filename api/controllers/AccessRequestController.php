@@ -288,102 +288,15 @@ class AccessRequestController {
             return $base;
         }
 
-        if ($step === 1) {
-            $zone = trim($req['access_zone'] ?? '');
-            $province = trim($req['requester_province'] ?? '');
-            $region = trim($req['requester_region'] ?? '');
-
-            $candidates = [];
-            if ($zone === 'headquarter') {
-                $candidates[] = ['headquarter', '', ''];
-            } elseif ($zone === 'province' && $province !== '') {
-                $candidates[] = ['province', $province, ''];
-            } elseif ($zone === 'region' && $province !== '' && $region !== '') {
-                $candidates[] = ['region', $province, $region];
-            }
-
-            $stmt = $db->prepare("
-                SELECT sm.national_code,
-                       CONCAT(u.first_name, ' ', u.last_name) AS full_name
-                FROM system_managers sm
-                LEFT JOIN users u ON u.national_code = sm.national_code
-                WHERE sm.system_code = :sc
-                  AND sm.zone_type = :zt
-                  AND sm.province_code = :prov
-                  AND sm.region_code = :reg
-                LIMIT 1
-            ");
-
-            foreach ($candidates as $candidate) {
-                [$zoneType, $prov, $reg] = $candidate;
-                $stmt->execute([
-                    ':sc'   => $req['system_code'] ?? '',
-                    ':zt'   => $zoneType,
-                    ':prov' => $prov,
-                    ':reg'  => $reg,
-                ]);
-                $row = $stmt->fetch(PDO::FETCH_ASSOC);
-                if ($row) {
-                    $nationalCode = trim($row['national_code'] ?? '');
-                    $fullName = trim($row['full_name'] ?? '');
-                    $base['national_code'] = $nationalCode;
-                    $base['full_name'] = $fullName ?: $nationalCode;
-                    $base['is_assigned'] = (bool)$nationalCode;
-                    return $base;
-                }
-            }
-
-            // Region admins automatically act as project managers for
-            // every system within their own exact region.
-            if ($zone === 'region' && $province !== '' && $region !== '') {
-                $stmt = $db->prepare("
-                    SELECT aa.national_code,
-                           CONCAT(u.first_name, ' ', u.last_name) AS full_name
-                    FROM admin_assignments aa
-                    LEFT JOIN users u ON u.national_code = aa.national_code
-                    WHERE aa.level = 'region'
-                      AND aa.province_code = :prov AND aa.region_code = :reg
-                    ORDER BY aa.national_code LIMIT 1
-                ");
-                $stmt->execute([':prov' => $province, ':reg' => $region]);
-                $row = $stmt->fetch(PDO::FETCH_ASSOC);
-                if ($row) {
-                    $base['national_code'] = trim($row['national_code'] ?? '');
-                    $base['full_name'] = trim($row['full_name'] ?? '') ?: $base['national_code'];
-                    $base['is_assigned'] = (bool)$base['national_code'];
-                }
-            }
-            return $base;
-        }
-
-        if ($step === 2) {
-            $stmt = $db->prepare("
-                SELECT so.national_code,
-                       CONCAT(u.first_name, ' ', u.last_name) AS full_name
-                FROM security_officers so
-                LEFT JOIN users u ON u.national_code = so.national_code
-                WHERE so.zone_type = :zone
-                  AND ((so.zone_type = 'headquarter' AND so.province = '' AND so.region = '')
-                    OR (so.zone_type = 'province' AND so.province = :prov AND so.region = '')
-                    OR (so.zone_type = 'region' AND so.province = :prov AND so.region = :reg))
-                ORDER BY (so.province <> '') DESC, (so.region <> '') DESC
-                LIMIT 1
-            ");
-            $stmt->execute([
-                ':zone' => $req['access_zone'] ?? '',
-                ':prov' => $req['requester_province'] ?? '',
-                ':reg'  => $req['requester_region'] ?? '',
-            ]);
-            $row = $stmt->fetch(PDO::FETCH_ASSOC);
-            if ($row) {
-                $nationalCode = trim($row['national_code'] ?? '');
-                $fullName = trim($row['full_name'] ?? '');
-                $base['national_code'] = $nationalCode;
-                $base['full_name'] = $fullName ?: $nationalCode;
-                $base['is_assigned'] = (bool)$nationalCode;
+        if ($step === 1 || $step === 2) {
+            $candidates = accessRequestApprovers($db, $req, $step);
+            if ($candidates) {
+                $row = $candidates[0];
+                $base['national_code'] = (string)$row['national_code'];
+                $base['full_name'] = trim((string)$row['full_name']) ?: $base['national_code'];
+                $base['is_assigned'] = true;
             }
         }
-
         return $base;
     }
 
@@ -419,72 +332,77 @@ class AccessRequestController {
         $nc = $user['national_code'];
         $db = getDB();
 
-        // Only the request's current approver can see it in their inbox.
-        // HQ, province and region have separate project-manager and security scopes.
+        // Select a bounded set of candidate rows by national code or location,
+        // then authorize through the same central resolver as DoAction.
+        // Users explicitly assigned elsewhere still qualify via EXISTS.
         $stmt = $db->prepare("
             SELECT DISTINCT ar.id, ar.letter_number, ar.letter_date, ar.subject,
-                   ar.access_zone, ar.system_title, ar.access_role,
-                   ar.requester_full_name, ar.status, ar.current_step, ar.created_at
+                   ar.access_zone, ar.system_title, ar.system_code, ar.access_role,
+                   ar.requester_full_name, ar.requester_national_code,
+                   ar.requester_province, ar.requester_region,
+                   ar.manager_national_code, ar.status, ar.current_step, ar.created_at
             FROM access_requests ar
-            WHERE ar.status = 'pending'
-              AND (
-                (ar.current_step = 0 AND (
-                    ar.manager_national_code = :manager_nc
-                    OR EXISTS (SELECT 1 FROM user_managers um
-                               WHERE um.national_code = ar.requester_national_code
-                                 AND um.manager_national_code = :mapped_manager_nc)
-                ))
-                OR
-                (ar.current_step = 1 AND (
-                  EXISTS (
-                    SELECT 1 FROM admin_assignments aa
-                    WHERE aa.national_code = :region_admin_nc
-                      AND aa.level = 'region'
-                      AND ar.access_zone = 'region'
-                      AND aa.province_code = ar.requester_province
-                      AND aa.region_code = ar.requester_region
-                  )
-                  OR EXISTS (
-                    SELECT 1 FROM system_managers sm
-                    WHERE sm.system_code = ar.system_code
-                      AND sm.national_code = :project_nc
-                      AND sm.zone_type = ar.access_zone
-                      AND (
-                         (ar.access_zone = 'headquarter'
-                          AND sm.province_code = '' AND sm.region_code = '')
-                         OR (ar.access_zone = 'province'
-                          AND sm.province_code = ar.requester_province AND sm.region_code = '')
-                         OR (ar.access_zone = 'region'
-                          AND sm.province_code = ar.requester_province
-                          AND sm.region_code = ar.requester_region)
-                      )
-                  )
-                ))
-                OR
-                (ar.current_step = 2 AND EXISTS (
-                    SELECT 1 FROM security_officers so
-                    WHERE so.national_code = :security_nc
-                      AND so.zone_type = ar.access_zone
-                      AND (
-                         (ar.access_zone = 'headquarter'
-                          AND so.province = '' AND so.region = '')
-                         OR (ar.access_zone = 'province'
-                          AND so.province = ar.requester_province AND so.region = '')
-                         OR (ar.access_zone = 'region'
-                          AND so.province = ar.requester_province AND so.region = ar.requester_region)
-                      )
-                ))
-              )
+            WHERE ar.status = 'pending' AND (
+              (ar.current_step = 0 AND (
+                  ar.manager_national_code = :manager_nc
+                  OR EXISTS (SELECT 1 FROM user_managers um
+                    WHERE um.national_code = ar.requester_national_code
+                    AND um.manager_national_code = :mapped_manager_nc)
+              ))
+              OR (ar.current_step = 1 AND EXISTS (
+                  SELECT 1 FROM system_managers sm
+                  WHERE sm.national_code = :pm_nc
+                    AND sm.system_code = ar.system_code
+                    AND sm.zone_type = ar.access_zone
+                    AND sm.province_code = CASE
+                      WHEN ar.access_zone = 'headquarter' THEN '' ELSE ar.requester_province END
+                    AND sm.region_code = CASE
+                      WHEN ar.access_zone = 'region' THEN ar.requester_region ELSE '' END
+              ))
+              OR (ar.current_step = 2 AND EXISTS (
+                  SELECT 1 FROM security_officers so
+                  WHERE so.national_code = :so_nc
+                    AND so.zone_type = ar.access_zone
+                    AND so.province = CASE
+                      WHEN ar.access_zone = 'headquarter' THEN '' ELSE ar.requester_province END
+                    AND so.region = CASE
+                      WHEN ar.access_zone = 'region' THEN ar.requester_region ELSE '' END
+              ))
+              OR (ar.current_step IN (1,2) AND (
+                (ar.requester_province = :user_prov AND (
+                  ar.access_zone = 'province'
+                  OR (ar.access_zone = 'region' AND ar.requester_region = :user_reg)))
+                OR EXISTS (SELECT 1 FROM admin_assignments aa
+                    WHERE aa.national_code = :admin_nc
+                    AND aa.province_code = ar.requester_province
+                    AND ((aa.level = 'province' AND ar.access_zone = 'province')
+                    OR (aa.level = 'region' AND ar.access_zone = 'region'
+                      AND aa.region_code = ar.requester_region)))
+              ))
+            )
             ORDER BY ar.created_at DESC
         ");
         $stmt->execute([
-            ':manager_nc' => $nc,
-            ':mapped_manager_nc' => $nc,
-            ':region_admin_nc' => $nc,
-            ':project_nc' => $nc,
-            ':security_nc' => $nc,
+            ':manager_nc' => $nc, ':mapped_manager_nc' => $nc,
+            ':pm_nc' => $nc, ':so_nc' => $nc, ':admin_nc' => $nc,
+            ':user_prov' => (string)($user['province_code'] ?? ''),
+            ':user_reg' => (string)($user['region_code'] ?? ''),
         ]);
-        jsonResponse(['status' => true, 'data' => $stmt->fetchAll()]);
+        $rows = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $req) {
+            $step = (int)$req['current_step'];
+            if ($step === 0) {
+                $rows[] = $req;
+                continue;
+            }
+            foreach (accessRequestApprovers($db, $req, $step) as $approver) {
+                if ((string)$approver['national_code'] === (string)$nc) {
+                    $rows[] = $req;
+                    break;
+                }
+            }
+        }
+        jsonResponse(['status' => true, 'data' => $rows]);
     }
 
     /**
