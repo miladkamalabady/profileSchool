@@ -102,7 +102,8 @@ class AdminAssignmentController {
         $stmt = $db->prepare("
             SELECT u.id, u.national_code,
                    CONCAT(u.first_name,' ',u.last_name) AS full_name,
-                   u.first_name, u.last_name, u.position, u.personnel_code,
+                   u.first_name, u.last_name, u.position, u.org_position_code,
+                   u.location, u.personnel_code,
                    u.province_code, u.region_code, u.mobile, u.is_admin, u.last_login,
                    COALESCE(zp.name,u.province_code) AS province_name,
                    COALESCE(zr.name,u.region_code) AS region_name
