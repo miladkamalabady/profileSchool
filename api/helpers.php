@@ -325,7 +325,9 @@ function accessRequestApprovers(PDO $db, array $req, int $step): array {
         $sql = "SELECT national_code, CONCAT(first_name,' ',last_name) AS full_name
                   FROM users WHERE province_code = ?";
         $params = [$province];
-        if ($zone === 'region') {
+        // Prefer the actual requester's region for post-code defaults, even
+        // when the request itself is at province level. Never cross provinces.
+        if ($region !== '') {
             $sql .= " AND region_code = ?";
             $params[] = $region;
         }
