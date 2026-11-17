@@ -40,56 +40,17 @@ class AccessRequestApprovalController {
     }
 
     private static function isProjectManagerForRequest(PDO $db, array $req, string $nationalCode): bool {
-        $stmt = $db->prepare("
-            SELECT 1
-            FROM system_managers
-            WHERE national_code = :nc
-              AND system_code = :sc
-              AND zone_type = :zt
-              AND province_code = :prov
-              AND region_code = :reg
-            LIMIT 1
-        ");
-
-        foreach (self::projectManagerCandidates($req) as $candidate) {
-            [$zoneType, $province, $region] = $candidate;
-            $stmt->execute([
-                ':nc'   => $nationalCode,
-                ':sc'   => $req['system_code'] ?? '',
-                ':zt'   => $zoneType,
-                ':prov' => $province,
-                ':reg'  => $region,
-            ]);
-            if ($stmt->fetchColumn()) return true;
-        }
-        if (($req['access_zone'] ?? '') === 'region') {
-            return isRegionalAdminProjectManager(
-                $db, $nationalCode,
-                (string)($req['requester_province'] ?? ''),
-                (string)($req['requester_region'] ?? '')
-            );
+        foreach (accessRequestApprovers($db, $req, 1) as $approver) {
+            if ((string)$approver['national_code'] === $nationalCode) return true;
         }
         return false;
     }
 
     private static function isSecurityOfficerForRequest(PDO $db, array $req, string $nationalCode): bool {
-        $stmt = $db->prepare("
-            SELECT 1
-            FROM security_officers
-            WHERE national_code = :nc
-              AND zone_type = :zone
-              AND ((zone_type = 'headquarter' AND province = '' AND region = '')
-                OR (zone_type = 'province' AND province = :prov AND region = '')
-                OR (zone_type = 'region' AND province = :prov AND region = :reg))
-            LIMIT 1
-        ");
-        $stmt->execute([
-            ':nc'   => $nationalCode,
-            ':zone' => $req['access_zone'] ?? '',
-            ':prov' => $req['requester_province'] ?? '',
-            ':reg'  => $req['requester_region'] ?? '',
-        ]);
-        return (bool)$stmt->fetchColumn();
+        foreach (accessRequestApprovers($db, $req, 2) as $approver) {
+            if ((string)$approver['national_code'] === $nationalCode) return true;
+        }
+        return false;
     }
 
     private static function canUserAct(PDO $db, array $req, string $nationalCode): bool {
@@ -158,86 +119,15 @@ class AccessRequestApprovalController {
             return $base;
         }
 
-        if ($step === 1) {
-            $stmt = $db->prepare("
-                SELECT sm.national_code,
-                       CONCAT(u.first_name, ' ', u.last_name) AS full_name
-                FROM system_managers sm
-                LEFT JOIN users u ON u.national_code = sm.national_code
-                WHERE sm.system_code = :sc
-                  AND sm.zone_type = :zt
-                  AND sm.province_code = :prov
-                  AND sm.region_code = :reg
-                LIMIT 1
-            ");
-            foreach (self::projectManagerCandidates($req) as $candidate) {
-                [$zoneType, $province, $region] = $candidate;
-                $stmt->execute([
-                    ':sc'   => $req['system_code'] ?? '',
-                    ':zt'   => $zoneType,
-                    ':prov' => $province,
-                    ':reg'  => $region,
-                ]);
-                $row = $stmt->fetch(PDO::FETCH_ASSOC);
-                if ($row) {
-                    $base['national_code'] = trim($row['national_code'] ?? '');
-                    $base['full_name']     = trim($row['full_name'] ?? '') ?: $base['national_code'];
-                    $base['is_assigned']   = (bool)$base['national_code'];
-                    return $base;
-                }
-            }
-            // A regional admin also acts as project manager for all systems
-            // in that exact region, even without a system_managers row.
-            if (($req['access_zone'] ?? '') === 'region') {
-                $stmt = $db->prepare("
-                    SELECT aa.national_code,
-                           CONCAT(u.first_name, ' ', u.last_name) AS full_name
-                    FROM admin_assignments aa
-                    LEFT JOIN users u ON u.national_code = aa.national_code
-                    WHERE aa.level = 'region'
-                      AND aa.province_code = :prov AND aa.region_code = :reg
-                    ORDER BY aa.national_code LIMIT 1
-                ");
-                $stmt->execute([
-                    ':prov' => $req['requester_province'] ?? '',
-                    ':reg' => $req['requester_region'] ?? '',
-                ]);
-                $row = $stmt->fetch(PDO::FETCH_ASSOC);
-                if ($row) {
-                    $base['national_code'] = trim($row['national_code'] ?? '');
-                    $base['full_name'] = trim($row['full_name'] ?? '') ?: $base['national_code'];
-                    $base['is_assigned'] = (bool)$base['national_code'];
-                }
-            }
-            return $base;
-        }
-
-        if ($step === 2) {
-            $stmt = $db->prepare("
-                SELECT so.national_code,
-                       CONCAT(u.first_name, ' ', u.last_name) AS full_name
-                FROM security_officers so
-                LEFT JOIN users u ON u.national_code = so.national_code
-                WHERE so.zone_type = :zone
-                  AND ((so.zone_type = 'headquarter' AND so.province = '' AND so.region = '')
-                    OR (so.zone_type = 'province' AND so.province = :prov AND so.region = '')
-                    OR (so.zone_type = 'region' AND so.province = :prov AND so.region = :reg))
-                ORDER BY (so.province <> '') DESC, (so.region <> '') DESC
-                LIMIT 1
-            ");
-            $stmt->execute([
-                ':zone' => $req['access_zone'] ?? '',
-                ':prov' => $req['requester_province'] ?? '',
-                ':reg'  => $req['requester_region'] ?? '',
-            ]);
-            $row = $stmt->fetch(PDO::FETCH_ASSOC);
-            if ($row) {
-                $base['national_code'] = trim($row['national_code'] ?? '');
-                $base['full_name']     = trim($row['full_name'] ?? '') ?: $base['national_code'];
-                $base['is_assigned']   = (bool)$base['national_code'];
+        if ($step === 1 || $step === 2) {
+            $candidates = accessRequestApprovers($db, $req, $step);
+            if ($candidates) {
+                $row = $candidates[0];
+                $base['national_code'] = (string)$row['national_code'];
+                $base['full_name'] = trim((string)$row['full_name']) ?: $base['national_code'];
+                $base['is_assigned'] = true;
             }
         }
-
         return $base;
     }
 
