@@ -508,26 +508,7 @@ class AdminController {
         $stmt->execute();
         $rows = $stmt->fetchAll();
 
-        // پرکردن اطلاعات کارتابل
-        $pmStmt = $db->prepare("
-            SELECT sm.national_code, CONCAT(u.first_name,' ',u.last_name) AS fn
-            FROM system_managers sm
-            LEFT JOIN users u ON u.national_code = sm.national_code
-            WHERE sm.system_code = :sc AND sm.zone_type = :zt
-              AND sm.province_code = :prov AND sm.region_code = :reg
-            LIMIT 1
-        ");
-        $soStmt = $db->prepare("
-            SELECT so.national_code, CONCAT(u.first_name,' ',u.last_name) AS fn
-            FROM security_officers so
-            LEFT JOIN users u ON u.national_code = so.national_code
-            WHERE so.zone_type = :zone
-              AND (so.province = '' OR so.province = :prov)
-              AND (so.region   = '' OR so.region   = :reg)
-            ORDER BY LENGTH(so.province) DESC, LENGTH(so.region) DESC
-            LIMIT 1
-        ");
-
+        // Use the same routing resolution as inbox and approval actions.
         foreach ($rows as &$r) {
             $r['inbox_holder_nc']   = null;
             $r['inbox_holder_name'] = null;
@@ -549,25 +530,13 @@ class AdminController {
                     $r['inbox_holder_name'] = $ur['fn'] ?? $mnc;
                     $r['inbox_step_label']  = 'مدیر بالادستی';
                 }
-            } elseif ($step === 1) {
-                $found = null;
-                foreach (['region' => [$reqProv, $reqReg], 'province' => [$reqProv, ''], 'headquarter' => ['', '']] as $zt => $loc) {
-                    $pmStmt->execute([':sc' => $r['system_code'], ':zt' => $zt, ':prov' => $loc[0], ':reg' => $loc[1]]);
-                    $found = $pmStmt->fetch();
-                    if ($found) break;
-                }
-                if ($found) {
-                    $r['inbox_holder_nc']   = $found['national_code'];
-                    $r['inbox_holder_name'] = $found['fn'] ?: $found['national_code'];
-                    $r['inbox_step_label']  = 'مدیر پروژه';
-                }
-            } elseif ($step === 2) {
-                $soStmt->execute([':zone' => $zone, ':prov' => $reqProv, ':reg' => $reqReg]);
-                $sr = $soStmt->fetch();
-                if ($sr) {
-                    $r['inbox_holder_nc']   = $sr['national_code'];
-                    $r['inbox_holder_name'] = $sr['fn'] ?: $sr['national_code'];
-                    $r['inbox_step_label']  = 'مسئول حراست';
+            } elseif ($step === 1 || $step === 2) {
+                $resolved = accessRequestApprovers($db, $r, $step);
+                $r['inbox_step_label'] = $step === 1 ? 'مدیر پروژه' : 'مسئول حراست';
+                if ($resolved) {
+                    $r['inbox_holder_nc'] = $resolved[0]['national_code'];
+                    $r['inbox_holder_name'] = trim((string)$resolved[0]['full_name'])
+                        ?: $resolved[0]['national_code'];
                 }
             }
         }
