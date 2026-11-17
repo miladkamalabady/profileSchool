@@ -39,27 +39,23 @@
       <!-- ===== کارت محتوا ===== -->
       <div class="hs-card">
 
-        <!-- تب‌ها -->
+        <!-- تب‌ها: کارتابل، درخواست‌های من، آرشیو اقدامات، بایگانی درخواست‌های نهایی -->
         <div class="hs-tabs">
-          <button :class="['hs-tab', { active: activeTab === 'mine' }]" @click="activeTab = 'mine'">
-            درخواست‌های من
-            <span class="hs-badge">{{ pendingMine.length }}</span>
-          </button>
-          <button :class="['hs-tab', { active: activeTab === 'completed' }]" @click="activeTab = 'completed'">
-            بایگانی درخواست‌های من
-            <span class="hs-badge">{{ completedMine.length }}</span>
-          </button>
           <button :class="['hs-tab', { active: activeTab === 'inbox' }]" @click="activeTab = 'inbox'">
             کارتابل
             <span :class="['hs-badge', pendingInbox.length > 0 ? 'hot' : '']">{{ pendingInbox.length }}</span>
           </button>
-          <button
-            v-if="archiveRequests.length > 0"
-            :class="['hs-tab', { active: activeTab === 'archive' }]"
-            @click="activeTab = 'archive'"
-          >
-            آرشیو اقدامات
+          <button :class="['hs-tab', { active: activeTab === 'mine' }]" @click="activeTab = 'mine'">
+            درخواست‌های من
+            <span class="hs-badge">{{ pendingMine.length }}</span>
+          </button>
+          <button :class="['hs-tab', { active: activeTab === 'archive' }]" @click="activeTab = 'archive'">
+            آرشیو
             <span class="hs-badge">{{ archiveRequests.length }}</span>
+          </button>
+          <button :class="['hs-tab', { active: activeTab === 'completed' }]" @click="activeTab = 'completed'">
+            بایگانی
+            <span class="hs-badge">{{ completedMine.length }}</span>
           </button>
         </div>
 
