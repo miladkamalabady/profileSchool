@@ -315,7 +315,7 @@
 
             <tr>
 
-              <th>#</th><th>نام کامل</th><th>کد ملی</th><th>سمت</th><th>استان / منطقه</th><th>نقش</th><th>محل خدمت</th><th>عملیات</th>
+              <th>#</th><th>نام کامل</th><th>کد ملی</th><th>سمت</th><th>کد پست سازمانی</th><th>استان / منطقه</th><th>نقش</th><th>محل اشتغال</th><th>عملیات</th>
 
             </tr>
 
@@ -332,6 +332,8 @@
               <td>{{ u.national_code || '—' }}</td>
 
               <td>{{ u.position || '—' }}</td>
+
+              <td>{{ u.org_position_code || '—' }}</td>
 
               <td>
 
@@ -358,7 +360,7 @@
               </td>
 <td>
 
-                 {{ u.location }}
+                 {{ u.location || '—' }}
 
               </td>
               <td>
@@ -463,6 +465,10 @@
           <div class="um-info-row"><span class="um-info-label">کد ملی:</span><span>{{ editUser.national_code }}</span></div>
 
           <div class="um-info-row"><span class="um-info-label">سمت:</span><span>{{ editUser.position || '—' }}</span></div>
+
+          <div class="um-info-row"><span class="um-info-label">کد پست سازمانی:</span><span>{{ editUser.org_position_code || '—' }}</span></div>
+
+          <div class="um-info-row"><span class="um-info-label">محل اشتغال:</span><span>{{ editUser.location || '—' }}</span></div>
 
           <!-- ── سوپر ادمین: وضعیت is_admin ── -->
 
