@@ -272,3 +272,88 @@ function callerCanAssignAdmin(array $caller, string $level, string $province_cod
     }
     return false;
 }
+// Shared approval routing. Explicit system-specific managers and security
+// assignments always take priority; fallback is restricted to exact province/region.
+function accessRequestApprovers(PDO $db, array $req, int $step): array {
+    if ($step !== 1 && $step !== 2) return [];
+    $zone = (string)($req['access_zone'] ?? '');
+    $province = (string)($req['requester_province'] ?? '');
+    $region = (string)($req['requester_region'] ?? '');
+    if (!in_array($zone, ['headquarter', 'province', 'region'], true)) return [];
+    if ($zone !== 'headquarter' && $province === '') return [];
+    if ($zone === 'region' && $region === '') return [];
+    $sc = (string)($req['system_code'] ?? '');
+    $p = $zone === 'headquarter' ? '' : $province;
+    $g = $zone === 'region' ? $region : '';
+
+    if ($step === 1) {
+        $stmt = $db->prepare("SELECT sm.national_code, CONCAT(u.first_name,' ',u.last_name) AS full_name
+            FROM system_managers sm JOIN users u ON u.national_code = sm.national_code
+            WHERE sm.system_code = :sc AND sm.zone_type = :zone
+              AND sm.province_code = :p AND sm.region_code = :g
+            ORDER BY sm.national_code");
+        $stmt->execute([':sc' => $sc, ':zone' => $zone, ':p' => $p, ':g' => $g]);
+    } else {
+        $stmt = $db->prepare("SELECT so.national_code, CONCAT(u.first_name,' ',u.last_name) AS full_name
+            FROM security_officers so JOIN users u ON u.national_code = so.national_code
+            WHERE so.zone_type = :zone AND so.province = :p AND so.region = :g
+            ORDER BY so.national_code");
+        $stmt->execute([':zone' => $zone, ':p' => $p, ':g' => $g]);
+    }
+    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    if ($rows) return $rows;
+    if ($zone === 'headquarter') return [];
+
+    // Regional administrators designated by province admins have precedence
+    // over org-position defaults.
+    if ($zone === 'region') {
+        $stmt = $db->prepare("SELECT aa.national_code, CONCAT(u.first_name,' ',u.last_name) AS full_name
+            FROM admin_assignments aa JOIN users u ON u.national_code = aa.national_code
+            WHERE aa.level = 'region' AND aa.province_code = :p AND aa.region_code = :g
+            ORDER BY aa.national_code");
+        $stmt->execute([':p' => $province, ':g' => $region]);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        if ($rows) return $rows;
+    }
+
+    // The fallback post codes are exact database values, not client inputs.
+    $postCodes = $zone === 'region'
+        ? ($step === 1 ? ['12299'] : ['5015'])
+        : ($step === 2 ? ['4584', '13870'] : []);
+    if ($postCodes) {
+        $placeholders = implode(',', array_fill(0, count($postCodes), '?'));
+        $sql = "SELECT national_code, CONCAT(first_name,' ',last_name) AS full_name
+                  FROM users WHERE province_code = ?";
+        $params = [$province];
+        if ($zone === 'region') {
+            $sql .= " AND region_code = ?";
+            $params[] = $region;
+        }
+        $sql .= " AND org_position_code IN ($placeholders) ORDER BY national_code";
+        $stmt = $db->prepare($sql);
+        $stmt->execute(array_merge($params, $postCodes));
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        if ($rows) return $rows;
+    }
+
+    // Province admin, including the SSO-verified provincial IT chief, handles
+    // provincial requests when no specialist or qualifying fallback is present.
+    if ($zone === 'province') {
+        $stmt = $db->prepare("SELECT DISTINCT u.national_code,
+              CONCAT(u.first_name,' ',u.last_name) AS full_name
+            FROM users u LEFT JOIN admin_assignments aa
+              ON aa.national_code = u.national_code
+              AND aa.level = 'province' AND aa.province_code = :assigned_province
+            WHERE u.province_code = :user_province
+              AND (aa.national_code IS NOT NULL OR u.position = :title)
+            ORDER BY u.national_code");
+        $stmt->execute([
+            ':assigned_province' => $province,
+            ':user_province' => $province,
+            ':title' => 'رئیس اداره فناوری اطلاعات',
+        ]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+    return [];
+}
+
