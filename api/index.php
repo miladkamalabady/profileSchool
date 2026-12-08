@@ -114,6 +114,7 @@ $uri = rtrim($uri, '/');
         case '/Notification/GetSettings': (new NotificationController())->getSettings(); break;
         case '/Notification/SaveSettings':(new NotificationController())->saveSettings();break;
         case '/Notification/FetchToken':  (new NotificationController())->fetchToken();  break;
+        case '/Notification/PanelReminder': (new NotificationController())->panelReminder(); break;
         case '/Notification/TestSend':    (new NotificationController())->testSend();    break;
 
         default:
