@@ -17,8 +17,6 @@
 </template>
 
 <script>
-import axios from "axios";
-import { apiHerasatUrl } from "@/constants/config";
 import AppLayout from "./navs/AppLayout";
 import {
   mapGetters,
@@ -35,9 +33,7 @@ export default {
       dev: false,
       onLine: navigator.onLine,
       status: 1,
-      showBackOnline: false,
-      panelReminderTimer: null,
-      panelReminderPending: false
+      showBackOnline: false
     }
   },
   metaInfo: {
@@ -62,16 +58,11 @@ export default {
     window.addEventListener('online', this.updateOnlineStatus);
     window.addEventListener('offline', this.updateOnlineStatus);
     window.addEventListener('visibilitychange', this.onblur);
-    document.addEventListener('visibilitychange', this.checkPanelReminder);
-    this.panelReminderTimer = window.setInterval(this.checkPanelReminder, 5 * 60 * 1000);
-    this.checkPanelReminder();
   },
   beforeDestroy() {
     window.removeEventListener('online', this.updateOnlineStatus);
     window.removeEventListener('offline', this.updateOnlineStatus);
     window.removeEventListener('visibilitychange', this.onblur);
-    document.removeEventListener('visibilitychange', this.checkPanelReminder);
-    window.clearInterval(this.panelReminderTimer);
   },
   beforeMount() {
     window.addEventListener("beforeunload", this.preventNav)
@@ -95,23 +86,6 @@ export default {
   },
   methods: {
     ...mapActions([]),
-    async checkPanelReminder() {
-      const token = this.currentUser && this.currentUser.token;
-      const isPanel = this.$route.matched.some(route => route.meta.loginRequired);
-      if (!token || !isPanel || !this.onLine || document.hidden || this.panelReminderPending) return;
-
-      this.panelReminderPending = true;
-      try {
-        await axios.post(`${apiHerasatUrl}/Notification/PanelReminder`, {}, {
-          headers: { Authorization: `Bearer ${token}` },
-          timeout: 35000
-        });
-      } catch {
-        // Retry on a subsequent check without interrupting the panel.
-      } finally {
-        this.panelReminderPending = false;
-      }
-    },
     handler: function (e) {
       if (!location.origin.includes('http://localhost'))
         e.preventDefault();
@@ -150,9 +124,9 @@ export default {
         }
       }
     },
-    $route: 'checkPanelReminder',
-    currentUser: 'checkPanelReminder',
-    onLine: 'checkPanelReminder'
+    $route(v) {
+
+    }
   },
 };
 </script>
